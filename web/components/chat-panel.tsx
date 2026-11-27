@@ -17,6 +17,13 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
+export const MODEL_NOT_RECORDED = 'Model not recorded';
+
+export function chatModelLabel(chat: { model_id?: string | null } | undefined, models: Parameters<typeof displayOf>[1]) {
+  if (chat) return chat.model_id ? displayOf(chat.model_id, models) : MODEL_NOT_RECORDED;
+  return displayOf(models?.chosen, models);
+}
+
 export function ChatPanel({ siteId, violationId, heading = true }: { siteId: string; violationId: string; heading?: boolean }) {
   const client = useQueryClient();
   const path = `/sites/${encodeURIComponent(siteId)}/violations/${encodeURIComponent(violationId)}/chats`;
@@ -86,7 +93,7 @@ export function ChatPanel({ siteId, violationId, heading = true }: { siteId: str
               <SelectContent><SelectItem value="new">New chat</SelectItem>{chats.data.map(c => <SelectItem key={c.id} value={c.id}>{c.title || 'Untitled'} · {c.questions} questions</SelectItem>)}</SelectContent>
             </Select>
             <Button variant="ghost" size="icon" aria-label="New chat" disabled={ask.isPending || remove.isPending} onClick={() => { setSelected('new'); setText(''); }}><Plus className="size-4" /></Button>
-            <span className="shrink-0 text-xs text-muted-foreground">Model: {displayOf(current?.model_id ?? models.data?.chosen, models.data)}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">Model: {chatModelLabel(current, models.data)}</span>
             {selected !== 'new' && <Button variant="ghost" size="icon" aria-label="Delete chat" disabled={remove.isPending || ask.isPending} onClick={() => remove.mutate()}><Trash2 className="size-4" /></Button>}
           </div>
           <div ref={thread} role="log" aria-label="Messages" className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-5 py-8 sm:px-8">

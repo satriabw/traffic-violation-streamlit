@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api';
-import { ChatPanel } from './chat-panel';
+import { ChatPanel, chatModelLabel } from './chat-panel';
 
 function renderList(error?: ApiError) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
@@ -28,5 +28,11 @@ describe('chat availability', () => {
     expect(html).toContain('Ask about this violation');
     expect(html).toContain('Send');
     expect(html).toContain('Model: Claude · Haiku');
+  });
+  it('says the model is not recorded for an old chat instead of showing the chosen one', () => {
+    const models = { chosen: 'claude-haiku-5-5', chosen_at: null, models: [{ id: 'claude-haiku-5-5', display: 'Claude · Haiku', provider: 'claude', usable: true, reason: null }] };
+    expect(chatModelLabel({ model_id: null }, models)).toBe('Model not recorded');
+    expect(chatModelLabel({ model_id: 'claude-haiku-5-5' }, models)).toBe('Claude · Haiku');
+    expect(chatModelLabel(undefined, models)).toBe('Claude · Haiku');
   });
 });
