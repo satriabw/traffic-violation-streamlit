@@ -20,8 +20,10 @@ export function displayOf(id: string | null | undefined, listing?: ModelListing 
 
 export const shortName = (display: string) => display.split(' · ').at(-1) ?? display;
 
-// The model an answer came from, as its manifest names it.
-export function answeredBy(events: StreamEvent[], listing?: ModelListing | null): string {
+// The model an answer came from: the stored review's id first, else the manifest's.
+export function answeredBy(events: StreamEvent[], listing?: ModelListing | null, modelId?: string | null): string {
   const data = events.find(event => event.type === 'manifest')?.data;
-  return data?.display || displayOf(data?.model_id ?? data?.model, listing);
+  const id = modelId || data?.model_id || data?.model;
+  if (id && listing?.models.some(model => model.id === id)) return displayOf(id, listing);
+  return (modelId ? '' : data?.display) || displayOf(id, listing);
 }

@@ -1,7 +1,9 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chooseModel, displayOf, modelParam } from '@/lib/models';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { answeredBy, chooseModel, displayOf, modelParam } from '@/lib/models';
+import { ReviewPanel } from './review-panel';
 import { ModelMenu } from './model-pill';
 
 const QWEN = 'cyankiwi/Qwen3-VL-4B-Instruct-AWQ-4bit';
@@ -65,5 +67,29 @@ describe('model pill', () => {
     expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ model_id: QWEN });
     expect(modelParam(QWEN)).toBe(`model=${encodeURIComponent(QWEN)}`);
     expect(modelParam(QWEN)).not.toContain('/');
+  });
+});
+
+describe('review after switching model', () => {
+  const render = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['models'], { ...LISTING, chosen: 'claude-haiku-5-5' });
+    client.setQueryData(['review', 'site', 'violation', 'u1', 'claude-haiku-5-5'], null);
+    client.setQueryData(['reviews', 'site', 'violation', 'u1'], [{ violation_id: 'violation', review_id: 'r1', model_id: 'claude-sonnet-5-5', status: 'completed', review: null, error: null }]);
+    return renderToStaticMarkup(<QueryClientProvider client={client}><ReviewPanel siteId="site" violationId="violation" status="explained" updatedAt="u1" /></QueryClientProvider>);
+  };
+
+  it('offers the review button when the chosen model has none, though another model explained it', () => {
+    const html = render();
+    expect(html).toContain('Start the review');
+    expect(html).toContain('Also reviewed by: ');
+    expect(html).toContain('Claude · Sonnet');
+  });
+
+  it('names the model from the stored review before the manifest', () => {
+    const manifest = [{ type: 'manifest', data: { model_id: 'claude-haiku-5-5' } }];
+    expect(answeredBy(manifest, LISTING, 'claude-sonnet-5-5')).toBe('Claude · Sonnet');
+    expect(answeredBy(manifest, LISTING)).toBe('Claude · Haiku');
+    expect(answeredBy([{ type: 'manifest', data: { display: 'Old name', model_id: 'gone' } }], LISTING)).toBe('Old name');
   });
 });

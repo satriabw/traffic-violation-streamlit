@@ -31,23 +31,25 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
   // A model whose review is shown read-only; null shows the chosen model's.
   const [viewing, setViewing] = useState<string | null>(null);
   const models = useModels();
-  const viewQuery = viewing ? modelParam(viewing) : '';
   const others = useQuery({
     queryKey: ['reviews', siteId, violationId, updatedAt],
     queryFn: () => get<ModelReview[]>(`${path}s`),
     retry: false,
   });
+  // The chosen model's own review decides the button; without the model param the API may answer with another model's.
+  const shown = viewing ?? models.data?.chosen ?? null;
   const review = useQuery({
-    queryKey: ['review', siteId, violationId, updatedAt, viewing],
-    queryFn: () => getOrNull<ReviewState>(viewQuery ? `${path}?${viewQuery}` : path, e => e.status === 404 && e.detail.includes('not been reviewed')),
+    queryKey: ['review', siteId, violationId, updatedAt, shown],
+    enabled: !models.isPending,
+    queryFn: () => getOrNull<ReviewState>(shown ? `${path}?${modelParam(shown)}` : path, e => e.status === 404 && e.detail.includes('not been reviewed')),
   });
   const start = useMutation({
     mutationFn: () => post(path),
     onSuccess: () => { finished.current = false; setFollowing(true); setStarted(n => n + 1); },
   });
   const steps = useQuery({
-    queryKey: ['review-events', siteId, violationId, updatedAt, viewing, review.data?.review_id],
-    queryFn: () => readEvents(`${path}/events?after=-1&paced=false${viewQuery && `&${viewQuery}`}`),
+    queryKey: ['review-events', siteId, violationId, updatedAt, shown, review.data?.review_id],
+    queryFn: () => readEvents(`${path}/events?after=-1&paced=false${shown ? `&${modelParam(shown)}` : ''}`),
     // Read once finished: the steps when shown, and the run the feedback form rates.
     enabled: !following && (review.data?.status === 'completed' || review.data?.status === 'failed'),
     staleTime: Infinity,
@@ -82,6 +84,7 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
   </section> : null;
   const shownModel = viewing ?? review.data?.model_id ?? models.data?.chosen;
   const otherReviews = (others.data ?? []).filter(item => item.model_id !== shownModel);
+  const canReview = !following && !viewing && review.isSuccess && review.data?.status !== 'running' && status !== 'pending' && !completed;
   const stepsSlot = stepsContainer === undefined ? details : stepsContainer ? createPortal(details, stepsContainer) : null;
   return <><section className="space-y-4">
 
@@ -91,14 +94,14 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
     {review.isError && <ErrorAlert error={review.error} />}
     {review.isPending && !following && <Loading variant="panel" label="Loading review…" />}
     {completed && <FinishedReview review={completed} />}
-    {completed && answeredBy(steps.data ?? progress.events, models.data) && <p className="text-sm text-muted-foreground">Answered by {answeredBy(steps.data ?? progress.events, models.data)}</p>}
+    {completed && answeredBy(steps.data ?? progress.events, models.data, review.data?.model_id) && <p className="text-sm text-muted-foreground">Answered by {answeredBy(steps.data ?? progress.events, models.data, review.data?.model_id)}</p>}
     {!following && otherReviews.length > 0 && <p className="text-sm text-muted-foreground">Also reviewed by: {otherReviews.map((item, i) => <span key={item.model_id}>{i > 0 && ', '}<button type="button" className="underline underline-offset-2" onClick={() => setViewing(item.model_id === models.data?.chosen ? null : item.model_id)}>{displayOf(item.model_id, models.data)}</button> ({item.status})</span>)}</p>}
     {viewing && <Button variant="outline" size="sm" onClick={() => setViewing(null)}>Back to the chosen model’s review</Button>}
     {completed && runIdOf(steps.data ?? progress.events) && <FeedbackForm siteId={siteId} violationId={violationId} runId={runIdOf(steps.data ?? progress.events)} />}
     {failed && <div role="alert"><p>The last review failed and is not retried automatically. Press the button below to try again.</p><p>{review.data?.error || progress.error}</p></div>}
     {!following && !completed && !failed && review.isSuccess && <p>{review.data?.status === 'running' || status === 'pending' ? 'The review is still running.' : 'Not reviewed yet. This violation has not been sent for review.'}</p>}
-    {!following && !viewing && (['detected', 'failed'].includes(status) || failed) && <div className="space-y-2">
-      <Button disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : status === 'failed' || failed ? 'Review again' : 'Start the review'}</Button>
+    {canReview && <div className="space-y-2">
+      <Button disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : failed ? 'Review again' : 'Start the review'}</Button>
       <p className="text-sm text-muted-foreground">The review checks the evidence and suggests a next step.</p>
     </div>}
     {start.isError && <ErrorAlert error={start.error} />}
