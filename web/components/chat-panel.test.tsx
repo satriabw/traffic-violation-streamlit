@@ -11,6 +11,7 @@ function renderList(error?: ApiError) {
     const query = client.getQueryCache().build(client, { queryKey: ['chats', 'site', 'violation'] });
     query.setState({ status: 'error', error, fetchStatus: 'idle' });
   } else client.setQueryData(['chats', 'site', 'violation'], []);
+  client.setQueryData(['models'], { chosen: 'claude-haiku-5-5', chosen_at: null, models: [{ id: 'claude-haiku-5-5', display: 'Claude · Haiku', provider: 'claude', usable: true, reason: null }] });
   return renderToStaticMarkup(<QueryClientProvider client={client}><ChatPanel siteId="site" violationId="violation" /></QueryClientProvider>);
 }
 
@@ -26,5 +27,6 @@ describe('chat availability', () => {
     expect(html).toContain('New chat');
     expect(html).toContain('Ask about this violation');
     expect(html).toContain('Send');
+    expect(html).toContain('Model: Claude · Haiku');
   });
 });

@@ -4,10 +4,11 @@ import { Loading } from '@/components/loading';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getOrNull, post, readEvents } from '@/lib/api';
+import { get, getOrNull, post, readEvents } from '@/lib/api';
+import { answeredBy, displayOf, modelParam, useModels } from '@/lib/models';
 import { emptyProgress } from '@/lib/progress';
 import { followReview } from '@/lib/review-stream';
-import type { Recommendation, ReviewDoc, ReviewState } from '@/lib/types';
+import type { ModelReview, Recommendation, ReviewDoc, ReviewState } from '@/lib/types';
 import { Markdown } from '@/components/markdown';
 import { ErrorAlert } from '@/components/notice';
 import { TraceView } from '@/components/trace-view';
@@ -27,17 +28,26 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
   const [following, setFollowing] = useState(status === 'pending');
   const [showSteps, setShowSteps] = useState(false);
   const finished = useRef(false);
+  // A model whose review is shown read-only; null shows the chosen model's.
+  const [viewing, setViewing] = useState<string | null>(null);
+  const models = useModels();
+  const viewQuery = viewing ? modelParam(viewing) : '';
+  const others = useQuery({
+    queryKey: ['reviews', siteId, violationId, updatedAt],
+    queryFn: () => get<ModelReview[]>(`${path}s`),
+    retry: false,
+  });
   const review = useQuery({
-    queryKey: ['review', siteId, violationId, updatedAt],
-    queryFn: () => getOrNull<ReviewState>(path, e => e.status === 404 && e.detail.includes('not been reviewed')),
+    queryKey: ['review', siteId, violationId, updatedAt, viewing],
+    queryFn: () => getOrNull<ReviewState>(viewQuery ? `${path}?${viewQuery}` : path, e => e.status === 404 && e.detail.includes('not been reviewed')),
   });
   const start = useMutation({
     mutationFn: () => post(path),
     onSuccess: () => { finished.current = false; setFollowing(true); setStarted(n => n + 1); },
   });
   const steps = useQuery({
-    queryKey: ['review-events', siteId, violationId, updatedAt],
-    queryFn: () => readEvents(`${path}/events?after=-1&paced=false`),
+    queryKey: ['review-events', siteId, violationId, updatedAt, viewing, review.data?.review_id],
+    queryFn: () => readEvents(`${path}/events?after=-1&paced=false${viewQuery && `&${viewQuery}`}`),
     // Read once finished: the steps when shown, and the run the feedback form rates.
     enabled: !following && (review.data?.status === 'completed' || review.data?.status === 'failed'),
     staleTime: Infinity,
@@ -58,7 +68,7 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
   }, [client, path, siteId, violationId, status, started]);
 
 
-  const completed = !following && (review.data?.review ?? progress.review);
+  const completed = !following && (review.data?.review ?? (viewing ? null : progress.review));
   const failed = !following && (review.data?.status === 'failed' || !!progress.error);
   const details = (following || completed || failed) ? <section aria-label="Review steps" className="min-w-0 space-y-4 border-t pt-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="space-y-1"><h2 className="text-sm font-medium">Review steps</h2></div><label className="flex items-center gap-2 text-sm"><Switch checked={showSteps} onCheckedChange={setShowSteps} />Show the steps it took</label></div>
@@ -70,6 +80,8 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
       </>}
     </div>}
   </section> : null;
+  const shownModel = viewing ?? review.data?.model_id ?? models.data?.chosen;
+  const otherReviews = (others.data ?? []).filter(item => item.model_id !== shownModel);
   const stepsSlot = stepsContainer === undefined ? details : stepsContainer ? createPortal(details, stepsContainer) : null;
   return <><section className="space-y-4">
 
@@ -79,10 +91,13 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
     {review.isError && <ErrorAlert error={review.error} />}
     {review.isPending && !following && <Loading variant="panel" label="Loading review…" />}
     {completed && <FinishedReview review={completed} />}
+    {completed && answeredBy(steps.data ?? progress.events, models.data) && <p className="text-sm text-muted-foreground">Answered by {answeredBy(steps.data ?? progress.events, models.data)}</p>}
+    {!following && otherReviews.length > 0 && <p className="text-sm text-muted-foreground">Also reviewed by: {otherReviews.map((item, i) => <span key={item.model_id}>{i > 0 && ', '}<button type="button" className="underline underline-offset-2" onClick={() => setViewing(item.model_id === models.data?.chosen ? null : item.model_id)}>{displayOf(item.model_id, models.data)}</button> ({item.status})</span>)}</p>}
+    {viewing && <Button variant="outline" size="sm" onClick={() => setViewing(null)}>Back to the chosen model’s review</Button>}
     {completed && runIdOf(steps.data ?? progress.events) && <FeedbackForm siteId={siteId} violationId={violationId} runId={runIdOf(steps.data ?? progress.events)} />}
     {failed && <div role="alert"><p>The last review failed and is not retried automatically. Press the button below to try again.</p><p>{review.data?.error || progress.error}</p></div>}
     {!following && !completed && !failed && review.isSuccess && <p>{review.data?.status === 'running' || status === 'pending' ? 'The review is still running.' : 'Not reviewed yet. This violation has not been sent for review.'}</p>}
-    {!following && (['detected', 'failed'].includes(status) || failed) && <div className="space-y-2">
+    {!following && !viewing && (['detected', 'failed'].includes(status) || failed) && <div className="space-y-2">
       <Button disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : status === 'failed' || failed ? 'Review again' : 'Start the review'}</Button>
       <p className="text-sm text-muted-foreground">The review checks the evidence and suggests a next step.</p>
     </div>}

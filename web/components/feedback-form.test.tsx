@@ -4,8 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { FeedbackForm, runIdOf } from './feedback-form';
 
+const LISTING = { chosen: 'claude-sonnet-5-5', chosen_at: null, models: [{ id: 'claude-sonnet-5-5', display: 'Claude · Sonnet', provider: 'claude', usable: true, reason: null }] };
+
 function render(runId?: string | null, saved: unknown[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['models'], LISTING);
   client.setQueryData(['feedback', 'site', 'violation'], saved);
   return renderToStaticMarkup(<QueryClientProvider client={client}><FeedbackForm siteId="site" violationId="violation" runId={runId} /></QueryClientProvider>);
 }
@@ -25,9 +28,9 @@ describe('expert feedback', () => {
   it('shows the latest feedback given on the same answer only', () => {
     const saved = [
       { id: '1', run_id: null, satisfied: 2, sure: 4, suggestion: null, real_violation: false, created_at: '2026-11-12T10:00:00Z' },
-      { id: '2', run_id: 'run-a', satisfied: 5, sure: 3, suggestion: null, created_at: '2026-11-12T10:01:00Z' },
+      { id: '2', run_id: 'run-a', satisfied: 5, sure: 3, suggestion: null, model: 'claude-sonnet-5-5', created_at: '2026-11-12T10:01:00Z' },
     ];
-    expect(render('run-a', saved)).toContain('Last saved: satisfied 5, sure 3');
+    expect(render('run-a', saved)).toContain('Last saved: satisfied 5, sure 3 · Claude · Sonnet');
     expect(render(null, saved)).toContain('Last saved: not a violation, satisfied 2, sure 4');
     expect(render('run-b', saved)).not.toContain('Last saved');
   });

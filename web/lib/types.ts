@@ -175,6 +175,8 @@ export type ReviewDoc = {
 };
 export type ReviewState = {
   violation_id: string;
+  review_id?: string;
+  model_id?: string | null;
   status: 'running' | 'completed' | 'failed';
   review?: ReviewDoc | null;
   error?: string | null;
@@ -186,6 +188,7 @@ export type ChatSummary = Timestamps & {
   title: string | null;
   status: 'idle' | 'answering' | 'failed';
   questions: number;
+  model_id?: string | null;
 };
 export type ChatTurn = {
   question: number;
@@ -213,5 +216,26 @@ export type Feedback = {
   sure: number;
   suggestion: string | null;
   real_violation?: boolean | null;
+  model?: string | null;
   created_at: string;
+};
+export type ModelOption = {
+  id: string;
+  display: string;
+  provider: string;
+  usable: boolean;
+  reason: string | null;
+};
+export type ModelListing = {
+  chosen: string;
+  chosen_at: string | null;
+  models: ModelOption[];
+};
+export type ModelReview = {
+  violation_id: string;
+  review_id: string;
+  model_id: string;
+  status: ReviewState['status'];
+  review?: ReviewDoc | null;
+  error?: string | null;
 };

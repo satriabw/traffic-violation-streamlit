@@ -5,6 +5,7 @@ import { activeWorkspace } from '@/lib/navigation';
 import { useSiteSelection } from '@/hooks/use-site-selection';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { ModelPill } from '@/components/model-pill';
 
 const titles: Record<string, string> = {
   '/': 'Overview', '/site-view': 'Site view', '/violations': 'Violations', '/chat': 'Chat',
@@ -19,6 +20,7 @@ export function WorkspaceHeader() {
     <SidebarTrigger />
     <Separator orientation="vertical" className="h-4" />
     <span className="text-sm font-medium">{titles[activeWorkspace(pathname, search.get('tab'))] ?? 'Console'}</span>
-    {site && <span className="ml-auto hidden truncate text-sm text-muted-foreground sm:block">{site.name}</span>}
+    {site && <span className="hidden truncate text-sm text-muted-foreground sm:block">{site.name}</span>}
+    <div className="ml-auto"><ModelPill /></div>
   </header>;
 }

@@ -5,6 +5,7 @@ import { ArrowUp, ChevronDown, MessageSquare, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, del, get, post, readEvents } from '@/lib/api';
+import { displayOf, useModels } from '@/lib/models';
 import { collect } from '@/lib/progress';
 import type { Chat, ChatSummary, ChatTurn, StreamEvent } from '@/lib/types';
 import { FeedbackForm, runIdOf } from '@/components/feedback-form';
@@ -29,6 +30,7 @@ export function ChatPanel({ siteId, violationId, heading = true }: { siteId: str
     enabled: selected !== 'new',
     refetchInterval: query => query.state.data?.status === 'answering' ? 1500 : false,
   });
+  const models = useModels();
   const current = selected !== 'new' ? chat.data : undefined;
   const busy = current?.status === 'answering';
   const full = (current?.questions ?? 0) >= 5;
@@ -84,6 +86,7 @@ export function ChatPanel({ siteId, violationId, heading = true }: { siteId: str
               <SelectContent><SelectItem value="new">New chat</SelectItem>{chats.data.map(c => <SelectItem key={c.id} value={c.id}>{c.title || 'Untitled'} · {c.questions} questions</SelectItem>)}</SelectContent>
             </Select>
             <Button variant="ghost" size="icon" aria-label="New chat" disabled={ask.isPending || remove.isPending} onClick={() => { setSelected('new'); setText(''); }}><Plus className="size-4" /></Button>
+            <span className="shrink-0 text-xs text-muted-foreground">Model: {displayOf(current?.model_id ?? models.data?.chosen, models.data)}</span>
             {selected !== 'new' && <Button variant="ghost" size="icon" aria-label="Delete chat" disabled={remove.isPending || ask.isPending} onClick={() => remove.mutate()}><Trash2 className="size-4" /></Button>}
           </div>
           <div ref={thread} role="log" aria-label="Messages" className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-5 py-8 sm:px-8">
