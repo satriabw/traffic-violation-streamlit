@@ -1,12 +1,12 @@
 'use client';
 
 import { Loading } from '@/components/loading';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, getOrNull, post, readEvents } from '@/lib/api';
 import { answeredBy, displayOf, modelParam, useModels } from '@/lib/models';
-import { emptyProgress } from '@/lib/progress';
+import { canReview as mayReview, chosenRunning, scopedProgress, shownReview, streamPath, type TaggedProgress } from '@/lib/review-view';
 import { followReview } from '@/lib/review-stream';
 import type { ModelReview, Recommendation, ReviewDoc, ReviewState } from '@/lib/types';
 import { Markdown } from '@/components/markdown';
@@ -17,17 +17,17 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { FeedbackForm, runIdOf } from '@/components/feedback-form';
 
-export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsContainer }: {
+export function ReviewPanel({ siteId, violationId, updatedAt, stepsContainer }: {
   stepsContainer?: HTMLElement | null;
-  siteId: string; violationId: string; status: string; updatedAt: string;
+  siteId: string; violationId: string; status?: string; updatedAt: string;
 }) {
   const client = useQueryClient();
   const path = `/sites/${encodeURIComponent(siteId)}/violations/${encodeURIComponent(violationId)}/review`;
-  const [started, setStarted] = useState(0);
-  const [progress, setProgress] = useState(emptyProgress);
-  const [following, setFollowing] = useState(status === 'pending');
+  // Models whose run this panel started or finished following.
+  const [started, setStarted] = useState<string[]>([]);
+  const [done, setDone] = useState<string[]>([]);
+  const [tagged, setTagged] = useState<TaggedProgress>(null);
   const [showSteps, setShowSteps] = useState(false);
-  const finished = useRef(false);
   // A model whose review is shown read-only; null shows the chosen model's.
   const [viewing, setViewing] = useState<string | null>(null);
   const models = useModels();
@@ -43,9 +43,18 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
     enabled: !models.isPending,
     queryFn: () => getOrNull<ReviewState>(shown ? `${path}?${modelParam(shown)}` : path, e => e.status === 404 && e.detail.includes('not been reviewed')),
   });
+  const chosen = models.data?.chosen ?? null;
+  const running = chosenRunning(review.data, others.data, chosen, viewing);
+  const want = !!chosen && (running || started.includes(chosen)) && !done.includes(chosen);
+  const progress = scopedProgress(tagged, chosen);
+  const following = want && !viewing;
   const start = useMutation({
     mutationFn: () => post(path),
-    onSuccess: () => { finished.current = false; setFollowing(true); setStarted(n => n + 1); },
+    onSuccess: () => {
+      if (!chosen) return;
+      setDone(list => list.filter(id => id !== chosen));
+      setStarted(list => [...list.filter(id => id !== chosen), chosen]);
+    },
   });
   const steps = useQuery({
     queryKey: ['review-events', siteId, violationId, updatedAt, shown, review.data?.review_id],
@@ -56,21 +65,20 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
   });
 
   useEffect(() => {
-    if (finished.current || (status !== 'pending' && !started)) return;
+    if (!want || !chosen) return;
     const abort = new AbortController();
-    void followReview(`${path}/events?after=-1`, abort.signal, setProgress).then(() => {
+    void followReview(streamPath(path, chosen), abort.signal, next => setTagged({ model: chosen, progress: next })).then(() => {
       if (!abort.signal.aborted) {
-        finished.current = true;
-        setFollowing(false);
+        setDone(list => [...list, chosen]);
         void client.invalidateQueries({ queryKey: ['review', siteId, violationId] });
+        void client.invalidateQueries({ queryKey: ['reviews', siteId, violationId] });
         void client.invalidateQueries({ queryKey: ['violation', siteId, violationId] });
       }
     });
     return () => abort.abort();
-  }, [client, path, siteId, violationId, status, started]);
+  }, [client, path, siteId, violationId, want, chosen]);
 
-
-  const completed = !following && (review.data?.review ?? (viewing ? null : progress.review));
+  const completed = !following && shownReview(review.data?.review, progress, viewing);
   const failed = !following && (review.data?.status === 'failed' || !!progress.error);
   const details = (following || completed || failed) ? <section aria-label="Review steps" className="min-w-0 space-y-4 border-t pt-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="space-y-1"><h2 className="text-sm font-medium">Review steps</h2></div><label className="flex items-center gap-2 text-sm"><Switch checked={showSteps} onCheckedChange={setShowSteps} />Show the steps it took</label></div>
@@ -84,7 +92,7 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
   </section> : null;
   const shownModel = viewing ?? review.data?.model_id ?? models.data?.chosen;
   const otherReviews = (others.data ?? []).filter(item => item.model_id !== shownModel);
-  const canReview = !following && !viewing && review.isSuccess && review.data?.status !== 'running' && status !== 'pending' && !completed;
+  const canReview = mayReview({ following, viewing, loaded: review.isSuccess, running, completed: !!completed });
   const stepsSlot = stepsContainer === undefined ? details : stepsContainer ? createPortal(details, stepsContainer) : null;
   return <><section className="space-y-4">
 
@@ -99,7 +107,7 @@ export function ReviewPanel({ siteId, violationId, status, updatedAt, stepsConta
     {viewing && <Button variant="outline" size="sm" onClick={() => setViewing(null)}>Back to the chosen model’s review</Button>}
     {completed && runIdOf(steps.data ?? progress.events) && <FeedbackForm siteId={siteId} violationId={violationId} runId={runIdOf(steps.data ?? progress.events)} />}
     {failed && <div role="alert"><p>The last review failed and is not retried automatically. Press the button below to try again.</p><p>{review.data?.error || progress.error}</p></div>}
-    {!following && !completed && !failed && review.isSuccess && <p>{review.data?.status === 'running' || status === 'pending' ? 'The review is still running.' : 'Not reviewed yet. This violation has not been sent for review.'}</p>}
+    {!following && !completed && !failed && review.isSuccess && <p>{running ? 'The review is still running.' : 'Not reviewed yet. This violation has not been sent for review.'}</p>}
     {canReview && <div className="space-y-2">
       <Button disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : failed ? 'Review again' : 'Start the review'}</Button>
       <p className="text-sm text-muted-foreground">The review checks the evidence and suggests a next step.</p>

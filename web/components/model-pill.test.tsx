@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { answeredBy, chooseModel, displayOf, modelParam } from '@/lib/models';
 import { ReviewPanel } from './review-panel';
+import { canReview, chosenRunning, scopedProgress, shownReview, streamPath } from '@/lib/review-view';
+import { emptyProgress } from '@/lib/progress';
+import type { ReviewDoc } from '@/lib/types';
 import { ModelMenu } from './model-pill';
 
 const QWEN = 'cyankiwi/Qwen3-VL-4B-Instruct-AWQ-4bit';
@@ -91,5 +94,27 @@ describe('review after switching model', () => {
     expect(answeredBy(manifest, LISTING, 'claude-sonnet-5-5')).toBe('Claude · Sonnet');
     expect(answeredBy(manifest, LISTING)).toBe('Claude · Haiku');
     expect(answeredBy([{ type: 'manifest', data: { display: 'Old name', model_id: 'gone' } }], LISTING)).toBe('Old name');
+  });
+});
+
+describe('review state belongs to the chosen model', () => {
+  const sonnetRunning = [{ violation_id: 'v', review_id: 'r', model_id: 'claude-sonnet-5-5', status: 'running' as const, review: null, error: null }];
+
+  it('does not count another model\'s running review, and follows the chosen model\'s stream', () => {
+    const haiku = 'claude-haiku-5-5';
+    const running = chosenRunning(null, sonnetRunning, haiku, null);
+    expect(running).toBe(false);
+    expect(canReview({ following: false, viewing: null, loaded: true, running, completed: false })).toBe(true);
+    expect(streamPath('/sites/s/violations/v/review', haiku)).toContain(`model=${haiku}`);
+    expect(chosenRunning(null, sonnetRunning, 'claude-sonnet-5-5', null)).toBe(true);
+  });
+
+  it('does not show a Sonnet run\'s answer as the chosen Haiku\'s review', () => {
+    const doc = { summary: 'sonnet answer' } as ReviewDoc;
+    const tagged = { model: 'claude-sonnet-5-5', progress: { ...emptyProgress(), review: doc } };
+    expect(shownReview(null, scopedProgress(tagged, 'claude-sonnet-5-5'), null)).toBe(doc);
+    const shown = shownReview(null, scopedProgress(tagged, 'claude-haiku-5-5'), null);
+    expect(shown).toBeNull();
+    expect(canReview({ following: false, viewing: null, loaded: true, running: false, completed: !!shown })).toBe(true);
   });
 });
