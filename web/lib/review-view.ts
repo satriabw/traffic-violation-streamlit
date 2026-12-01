@@ -22,3 +22,6 @@ export const lastFeedback = (feedback: Feedback[], runId: string | null): Feedba
 
 export const canCompare = (selected: ModelReview[]): boolean =>
   new Set(selected.map(run => run.review_id)).size >= 2 && selected.every(run => run.status === 'completed');
+
+// Reviews run one at a time, so a new one can sit running with no events until earlier ones finish.
+export const waitingInLine = (status: string | undefined, eventCount: number): boolean => status === 'running' && eventCount === 0;

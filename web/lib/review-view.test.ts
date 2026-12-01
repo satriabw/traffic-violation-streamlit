@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProgress } from './progress';
-import { canCompare, canReview, lastFeedback, runPath, scopedProgress, shownReview, streamPath, verdictOf } from './review-view';
+import { canCompare, canReview, lastFeedback, runPath, scopedProgress, shownReview, streamPath, verdictOf, waitingInLine } from './review-view';
 import type { Feedback, ModelListing, ModelReview, ReviewDoc } from './types';
 
 const listing = (usable: boolean): ModelListing => ({ chosen: 'm', chosen_at: null, models: [{ id: 'm', display: 'A · M', provider: 'a', usable, reason: null }] });
@@ -68,5 +68,14 @@ describe('compare', () => {
     expect(canCompare([done('a', 'sonnet'), run({ review_id: 'b', status: 'failed' })])).toBe(false);
     expect(canCompare([done('a', 'sonnet'), done('a', 'sonnet')])).toBe(false);
     expect(canCompare([done('a', 'sonnet'), done('b', 'haiku')])).toBe(true);
+  });
+});
+
+describe('waitingInLine', () => {
+  it('is true only for a running review that has no events yet', () => {
+    expect(waitingInLine('running', 0)).toBe(true);
+    expect(waitingInLine('running', 1)).toBe(false);
+    expect(waitingInLine('completed', 0)).toBe(false);
+    expect(waitingInLine('failed', 0)).toBe(false);
   });
 });

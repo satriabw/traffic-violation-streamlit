@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, readEvents } from '@/lib/api';
 import { answeredBy, useModels } from '@/lib/models';
-import { canReview as mayReview, runPath, scopedProgress, shownReview, streamPath, type TaggedProgress } from '@/lib/review-view';
+import { canReview as mayReview, runPath, scopedProgress, shownReview, streamPath, type TaggedProgress, waitingInLine } from '@/lib/review-view';
 import { followReview } from '@/lib/review-stream';
 import type { ModelReview, Recommendation, ReviewDoc } from '@/lib/types';
 import { Markdown } from '@/components/markdown';
@@ -94,7 +94,7 @@ export function ReviewPanel({ siteId, violationId, updatedAt, stepsContainer }: 
   return <><section className="space-y-4">
 
     <h2 className="text-base font-medium">Evidence review</h2>
-    {following && <div role="status" className="space-y-3 rounded-lg border p-4"><Loading label="The review is running…" /><ProgressSteps progress={progress} /></div>}
+    {following && <div role="status" className="space-y-3 rounded-lg border p-4"><Loading label={waitingInLine(run?.status, progress.events.length) ? "Waiting for earlier reviews to finish." : "The review is running…"} /><ProgressSteps progress={progress} /></div>}
     {progress.broken && <p role="alert" className="rounded-lg border p-4">{progress.broken}</p>}
     {review.isError && <ErrorAlert error={review.error} />}
     {runs.isError && <ErrorAlert error={runs.error} />}
