@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProgress } from './progress';
-import { canReview, lastFeedback, runPath, scopedProgress, shownReview, streamPath, verdictOf } from './review-view';
+import { canCompare, canReview, lastFeedback, runPath, scopedProgress, shownReview, streamPath, verdictOf } from './review-view';
 import type { Feedback, ModelListing, ModelReview, ReviewDoc } from './types';
 
 const listing = (usable: boolean): ModelListing => ({ chosen: 'm', chosen_at: null, models: [{ id: 'm', display: 'A · M', provider: 'a', usable, reason: null }] });
@@ -57,5 +57,16 @@ describe('progress belongs to the run it was followed for', () => {
     expect(shownReview(null, scopedProgress(tagged, 'r1'))).toBe(doc);
     expect(shownReview(null, scopedProgress(tagged, 'r2'))).toBeNull();
     expect(shownReview({ summary: 'stored' } as ReviewDoc, scopedProgress(tagged, 'r1'))?.summary).toBe('stored');
+  });
+});
+
+describe('compare', () => {
+  it('needs two distinct completed runs', () => {
+    const done = (id: string, model: string) => run({ review_id: id, model_id: model });
+    expect(canCompare([done('a', 'sonnet')])).toBe(false);
+    expect(canCompare([done('a', 'sonnet'), run({ review_id: 'b', status: 'running' })])).toBe(false);
+    expect(canCompare([done('a', 'sonnet'), run({ review_id: 'b', status: 'failed' })])).toBe(false);
+    expect(canCompare([done('a', 'sonnet'), done('a', 'sonnet')])).toBe(false);
+    expect(canCompare([done('a', 'sonnet'), done('b', 'haiku')])).toBe(true);
   });
 });

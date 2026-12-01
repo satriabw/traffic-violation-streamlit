@@ -241,3 +241,10 @@ export type ModelReview = {
   created_at: string | null;
   run_id: string | null;
 };
+export type Consistency = {
+  id: string;
+  review_ids: string[];
+  rating: number;
+  note: string | null;
+  created_at: string;
+};

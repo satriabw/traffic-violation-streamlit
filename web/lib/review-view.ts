@@ -19,3 +19,6 @@ export const verdictOf = (run: ModelReview): string => run.status === 'completed
 
 export const lastFeedback = (feedback: Feedback[], runId: string | null): Feedback | null =>
   runId === null ? null : feedback.filter(item => item.run_id === runId).reduce<Feedback | null>((a, b) => !a || b.created_at >= a.created_at ? b : a, null);
+
+export const canCompare = (selected: ModelReview[]): boolean =>
+  new Set(selected.map(run => run.review_id)).size >= 2 && selected.every(run => run.status === 'completed');
