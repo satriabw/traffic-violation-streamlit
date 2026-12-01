@@ -238,4 +238,6 @@ export type ModelReview = {
   status: ReviewState['status'];
   review?: ReviewDoc | null;
   error?: string | null;
+  created_at: string | null;
+  run_id: string | null;
 };

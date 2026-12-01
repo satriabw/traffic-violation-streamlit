@@ -5,6 +5,7 @@ import { Check, MessageSquare } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 import { displayOf, useModels } from '@/lib/models';
+import { lastFeedback } from '@/lib/review-view';
 import type { Feedback, StreamEvent } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,7 @@ export function FeedbackForm({ siteId, violationId, runId = null }: { siteId: st
     },
   });
   const models = useModels();
-  const last = saved.data?.filter(item => item.run_id === runId).at(-1);
+  const last = runId === null ? saved.data?.filter(item => item.run_id === null).at(-1) : lastFeedback(saved.data ?? [], runId);
   return <form className="@container overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm" onSubmit={event => { event.preventDefault(); if (ready) send.mutate(); }}>
     <div className="flex items-start gap-3 border-b bg-muted/25 px-4 py-4 @sm:px-5">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground"><MessageSquare aria-hidden="true" className="size-4" /></span>
