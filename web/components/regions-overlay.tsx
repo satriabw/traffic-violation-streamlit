@@ -1,11 +1,11 @@
 import { SERIES } from '@/lib/evidence';
-import { LAYERS, type Layer, type SceneDocument } from '@/lib/regions';
+import { LAYERS, regionsOf, type Layer, type SceneDocument } from '@/lib/regions';
 
 export function RegionsOverlay({ document, size, layers, labels = true }: {
   document?: SceneDocument | null; size: [number, number]; layers: Layer[]; labels?: boolean;
 }) {
   return <svg viewBox={`0 0 ${size[0]} ${size[1]}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-label="Scene configuration regions">
-    {LAYERS.filter(layer => layers.includes(layer)).flatMap(layer => (document?.regions?.[layer] ?? []).flatMap((region, index) => {
+    {LAYERS.filter(layer => layers.includes(layer)).flatMap(layer => regionsOf(document, layer).flatMap((region, index) => {
       const points = region.points;
       if (!points || points.length < 3 || points.some(p => p.length < 2 || !p.slice(0, 2).every(Number.isFinite))) return [];
       const colour = SERIES[LAYERS.indexOf(layer)];
