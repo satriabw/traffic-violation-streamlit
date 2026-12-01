@@ -28,10 +28,10 @@ describe('expert feedback', () => {
   it('shows the latest feedback given on the same answer only', () => {
     const saved = [
       { id: '1', run_id: null, satisfied: 2, sure: 4, suggestion: null, real_violation: false, created_at: '2026-11-12T10:00:00Z' },
-      { id: '2', run_id: 'run-a', satisfied: 5, sure: 3, suggestion: null, model: 'claude-sonnet-5-5', created_at: '2026-11-12T10:01:00Z' },
+      { id: '2', run_id: 'run-a', satisfied: 5, sure: 3, suggestion: 'check the sign', model: 'claude-sonnet-5-5', created_at: '2026-11-12T10:01:00Z' },
     ];
-    expect(render('run-a', saved)).toContain('Last saved: satisfied 5, sure 3 · Claude · Sonnet');
-    expect(render(null, saved)).toContain('Last saved: not a violation, satisfied 2, sure 4');
+    expect(render('run-a', saved)).toContain('Last saved: satisfied 5, sure 3 · Claude · Sonnet · 12 Nov 2026, 10:01:00 UTC');
+    expect(render(null, saved)).toContain('Last saved: not a violation, satisfied 2, sure 4 · 12 Nov 2026, 10:00:00 UTC<');
     expect(render('run-b', saved)).not.toContain('Last saved');
   });
 

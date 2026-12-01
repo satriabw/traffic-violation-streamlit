@@ -5,6 +5,7 @@ import { Check, MessageSquare } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 import { displayOf, useModels } from '@/lib/models';
+import { ts } from '@/lib/format';
 import { lastFeedback } from '@/lib/review-view';
 import type { Feedback, StreamEvent } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
@@ -79,7 +80,7 @@ export function FeedbackForm({ siteId, violationId, runId = null }: { siteId: st
     <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/25 px-4 py-3 @sm:px-5">
       <div className="text-xs leading-5 text-muted-foreground" role="status">
         {send.isSuccess ? <span className="inline-flex items-center gap-1.5"><Check aria-hidden="true" className="size-3.5" />Feedback saved</span>
-          : last ? <span>Last saved: {last.real_violation != null && `${last.real_violation ? 'a real violation' : 'not a violation'}, `}satisfied {last.satisfied}, sure {last.sure}{last.model && ` · ${displayOf(last.model, models.data)}`}</span>
+          : last ? <span>Last saved: {last.real_violation != null && `${last.real_violation ? 'a real violation' : 'not a violation'}, `}satisfied {last.satisfied}, sure {last.sure}{last.model && ` · ${displayOf(last.model, models.data)}`} · {ts(last.created_at)}{last.suggestion && ` · “${last.suggestion}”`}</span>
           : <span>{verdict ? 'Answer every question to save.' : 'Select both ratings to save.'}</span>}
       </div>
       <Button type="submit" disabled={!ready || send.isPending}>{send.isPending ? 'Saving…' : 'Save feedback'}</Button>
