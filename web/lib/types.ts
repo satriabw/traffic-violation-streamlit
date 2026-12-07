@@ -216,8 +216,21 @@ export type Feedback = {
   sure: number | null;
   suggestion: string | null;
   real_violation?: boolean | null;
+  rubric?: Rubric | null;
   model?: string | null;
   created_at: string;
+};
+export type Rubric = {
+  violation_correct: boolean;
+  explanation_correct: boolean;
+  description_correct: boolean;
+  offender_correct: boolean;
+  defender_correct: boolean;
+  driver_advice_good: boolean;
+  site_advice_good: boolean;
+  law_correct: boolean;
+  unsure_visible: boolean;
+  confusing_wording: boolean;
 };
 export type ModelOption = {
   id: string;

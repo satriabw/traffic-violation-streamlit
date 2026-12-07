@@ -15,7 +15,7 @@ import { TraceView } from '@/components/trace-view';
 import { ProgressSteps } from '@/components/progress-steps';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { FeedbackForm, runIdOf } from '@/components/feedback-form';
+import { ReviewRubricForm, runIdOf } from '@/components/feedback-form';
 import { RunList } from '@/components/run-list';
 
 export function ReviewPanel({ siteId, violationId, updatedAt, stepsContainer }: {
@@ -101,7 +101,8 @@ export function ReviewPanel({ siteId, violationId, updatedAt, stepsContainer }: 
     {(runs.isPending || review.isPending && !!shownId) && !following && <Loading variant="panel" label="Loading review…" />}
     {completed && <FinishedReview review={completed} />}
     {completed && answeredBy(events, models.data, run?.model_id) && <p className="text-sm text-muted-foreground">Answered by {answeredBy(events, models.data, run?.model_id)}</p>}
-    {completed && feedbackRunId && <FeedbackForm key={feedbackRunId} siteId={siteId} violationId={violationId} runId={feedbackRunId} />}
+    {completed && feedbackRunId && <ReviewRubricForm key={feedbackRunId} siteId={siteId} violationId={violationId} runId={feedbackRunId}
+      falseDetection={completed.flag_check?.status === 'does_not_stand' || completed.flag_check?.status === 'riding'} />}
     {failed && <div role="alert"><p>This review failed and is not retried automatically. Press the button below to try again.</p><p>{run?.error || progress.error}</p></div>}
     {runs.isSuccess && !runs.data.length && <p>Not reviewed yet. This violation has not been sent for review.</p>}
     <RunList siteId={siteId} violationId={violationId} runs={runs.data ?? []} openId={shownId} onOpen={setOpenId} />
