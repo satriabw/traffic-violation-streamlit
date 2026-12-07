@@ -15,7 +15,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 
-const violationTypes = ['red_light_running', 'pedestrian_right_of_way'];
 const isBusy = (run: Run) => run.status === 'queued' || run.status === 'running';
 
 export function DetectionTab({ siteId }: { siteId: string }) {
@@ -26,6 +25,10 @@ export function DetectionTab({ siteId }: { siteId: string }) {
   const [before, setBefore] = useState<number | null>(null);
   const [watch, setWatch] = useState(true);
   const discoveryUntil = useRef(0);
+  const available = useQuery({
+    queryKey: ['violation-types', siteId],
+    queryFn: () => get<string[]>(`${path}/violation-types`),
+  });
   const source = useQuery({
     queryKey: ['sources', siteId],
     queryFn: () => getOrNull<Source>(`${path}/sources`),
@@ -117,8 +120,9 @@ export function DetectionTab({ siteId }: { siteId: string }) {
         <CardContent className="space-y-4">
         <fieldset className="space-y-2">
           <legend>Violation types</legend>
-          <p className="text-sm text-muted-foreground">Leave empty to check every type the server has switched on. Asking for a type that is switched off (red light running, until it is validated) is refused.</p>
-          {violationTypes.map((type) => (
+          <p className="text-sm text-muted-foreground">Only the types switched on for this site are listed. Leave empty to check all of them.</p>
+          {available.isError && <ErrorAlert error={available.error} />}
+          {available.data?.map((type) => (
             <label key={type} className="flex items-center gap-2">
               <Checkbox aria-label={type.replaceAll('_', ' ')} checked={types.includes(type)} onCheckedChange={checked => setTypes(current => checked ? [...current, type] : current.filter(item => item !== type))} />
               {type.replaceAll('_', ' ')}

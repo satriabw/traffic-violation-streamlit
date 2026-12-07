@@ -212,8 +212,8 @@ export type StreamEvent = {
 export type Feedback = {
   id: string;
   run_id: string | null;
-  satisfied: number;
-  sure: number;
+  satisfied: number | null;
+  sure: number | null;
   suggestion: string | null;
   real_violation?: boolean | null;
   model?: string | null;

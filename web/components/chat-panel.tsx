@@ -135,6 +135,6 @@ function Turn({ turn, events, siteId, violationId }: { turn: ChatTurn; events: S
       <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="text-muted-foreground" />}>How it answered: steps<ChevronDown className="size-4" /></CollapsibleTrigger>
       <CollapsibleContent className="pt-3"><TraceView events={progress.events} name={`chat-question-${turn.question}`} /></CollapsibleContent>
     </Collapsible>}
-    {turn.reply != null && runIdOf(progress.events) && <FeedbackForm siteId={siteId} violationId={violationId} runId={runIdOf(progress.events)} />}
+    {turn.reply != null && runIdOf(progress.events) && <FeedbackForm siteId={siteId} violationId={violationId} runId={runIdOf(progress.events)!} />}
   </article>;
 }
