@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articles, articleKey, buildTrace, processEntries, traceReport } from './trace';
+import { articles, articleKey, buildTrace, citationLabel, citationsIn, processEntries, sourcesFor, traceReport } from './trace';
 import type { StreamEvent } from './types';
 const events: StreamEvent[] = [
   { sequence: 0, type: 'facts', data: { facts: [{ id: 'veh1', group: 'vehicle', statement: 'Speed was 5 m/s.' }] } },
@@ -18,11 +18,39 @@ describe('detailed review trace', () => {
   });
   it('links legal turns to their question goal, retained articles and unique documents', () => {
     const trace = buildTrace(events);
-    expect(trace.citations[0]).toEqual({ turn: 'law · turn 1', goal: 'driver', articles: ['Article 11 §3, 5°', 'Art. 40.4.1'], carried: ['Article 11 §3, 5°'], documents: ['WEGCODE.pdf'] });
+    expect(trace.citations[0]).toMatchObject({ turn: 'law · turn 1', goal: 'driver', articles: ['Article 11 §3, 5°', 'Art. 40.4.1'], carried: ['Article 11 §3, 5°'], documents: ['WEGCODE.pdf'] });
     expect(trace.basis[0].lines).toContain('veh1 · vehicle: Speed was 5 m/s.');
     expect(trace.basis[0].lines).toContain('missing · no such tracking fact');
     expect(trace.basis[0].lines.join('\n')).toContain('found in the answer');
     expect(trace.basis[1].lines.join('\n')).toContain('named in the linked answer');
+  });
+  it('reads each bracketed citation as document, article and pages, and says whether that document was retrieved', () => {
+    const answer = 'Yield. (WEGCODE147_Priority_Trafficrules_2024005817_en, Art. 11 §3, 5°, p. 16) Lights (p. 17). ' +
+      'Design (Vademecum Safe Roads – Intersections, “Turning motorist”, pp. 44–45, p. 190). Fine (WEGCODE149_Enforcement, pt. 12 referring to Art. 19.3.3°, p. 7) (see below). ' +
+      'Turn (Art. 19, § 3, 4°, WEGCODE147_Priority_Trafficrules_2024005817_en.pdf, p. 20) (combination of above, Art. 11 §1, p. 30)';
+    const references = ['WEGCODE147_Priority_Trafficrules_2024005817_en.pdf (part: Vias Institute, 85.4%)', 'VMC018_Vademecum_SafeRoads_Intersections_EN.pdf (part: 126, 85.0%)'];
+    expect(citationsIn(answer, references)).toEqual([
+      { document: 'WEGCODE147_Priority_Trafficrules_2024005817_en', article: 'Art. 11 §3, 5°', pages: ['16'], retrieved: true },
+      { document: 'WEGCODE147_Priority_Trafficrules_2024005817_en', article: null, pages: ['17'], retrieved: true },
+      { document: 'Vademecum Safe Roads – Intersections', article: null, pages: ['44–45', '190'], retrieved: true },
+      { document: 'WEGCODE149_Enforcement', article: 'Art. 19.3.3', pages: ['7'], retrieved: false },
+      { document: 'WEGCODE147_Priority_Trafficrules_2024005817_en', article: 'Art. 19, § 3, 4°', pages: ['20'], retrieved: true },
+      { document: 'WEGCODE147_Priority_Trafficrules_2024005817_en', article: 'Art. 11 §1', pages: ['30'], retrieved: true },
+    ]);
+    expect(citationsIn('(Art. 12.5, p. 23, p. 23)', references)).toEqual([{ document: null, article: 'Art. 12.5', pages: ['23'], retrieved: null }]);
+    expect(citationLabel(citationsIn('(Art. 12.5, p. 23)', references)[0])).toBe('document not named · Art. 12.5 · p. 23');
+    expect(citationLabel({ document: 'X12_a', article: null, pages: [], retrieved: false })).toBe('X12_a · no article · no page · not among the retrieved documents');
+  });
+  it('finds where a rule that may apply was cited: the linked answer\'s citations of the same article', () => {
+    const clone = structuredClone(events);
+    clone[2].data.answer = 'Yield (WEGCODE147_x_en, Art. 11 §3, 5°, p. 16). Lights (WEGCODE147_x_en, Art. 40.4.1, p. 30).';
+    clone[2].data.references = ['WEGCODE147_x_en.pdf (part: 1)'];
+    const candidate = clone[3].data.review.legal_candidates[0];
+    expect(sourcesFor(candidate, clone)).toEqual([{ document: 'WEGCODE147_x_en', article: 'Art. 11 §3, 5°', pages: ['16'], retrieved: true }]);
+    expect(sourcesFor({ ...candidate, article: 'Art. 11' }, clone)).toHaveLength(1);
+    expect(sourcesFor({ ...candidate, article: 'Art. 1' }, clone)).toEqual([]);
+    expect(sourcesFor({ ...candidate, source: { tool: 'another', turn: 1 } }, clone)).toEqual([]);
+    expect(buildTrace(events).citations[0].cited).toEqual([]);
   });
   it('does not falsely validate quotes or citations from another tool', () => {
     const clone = structuredClone(events);

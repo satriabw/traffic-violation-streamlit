@@ -15,7 +15,49 @@ const turnKey = (data: TraceData) => JSON.stringify([data.tool ?? null, data.tur
 const turnName = (data: TraceData) => `${data.tool || 'Legal source'} · turn ${data.turn ?? '—'}`;
 const documents = (references: unknown) => [...new Set((Array.isArray(references) ? references : []).map(r => text(r).split(' (part:')[0].trim()))];
 
-export type CitationRow = { turn: string; goal: string; articles: string[]; carried: string[]; documents: string[] };
+export type Citation = { document: string | null; article: string | null; pages: string[]; retrieved: boolean | null };
+export type CitationRow = { turn: string; goal: string; articles: string[]; carried: string[]; documents: string[]; cited: Citation[] };
+const PAGES = /\b(?:pp?\.|pages?)\s*(\d+(?:\s*[–-]\s*\d+)?)/gi;
+const squash = (value: string) => value.toLowerCase().replace(/\.pdf$/, '').replace(/[^a-z0-9]/g, '');
+function wasRetrieved(document: string, references: unknown): boolean {
+  const code = /^([a-z]+\d+)(?:_|$)/i.exec(document)?.[1].toLowerCase();
+  // The legal source cites a file by its name or its title; the code before the first underscore names the file.
+  return documents(references).some(file => (!!code && file.toLowerCase().startsWith(`${code}_`)) || squash(file).includes(squash(document)));
+}
+// A part of a citation names a document by its file code ("WEGCODE147_…") or by the title of a retrieved file.
+function documentIn(part: string, references: unknown): string | null {
+  const code = /\b[A-Z]{2,}\d{2,}\w*/.exec(part)?.[0];
+  if (code) return code.replace(/_?pdf$/i, '');
+  const title = part.replace(/\.pdf$/i, '');
+  return squash(title).length >= 10 && documents(references).some(file => squash(file).includes(squash(title))) ? title : null;
+}
+// Each bracketed citation in an answer, e.g. "(WEGCODE147_…_en, Art. 11 §3, 5°, p. 16)"; a bare "(p. 17)" cites the document before it.
+export function citationsIn(answer: string, references: unknown): Citation[] {
+  const found: Citation[] = [];
+  let last: string | null = null;
+  for (const [, inside] of answer.matchAll(/\(([^()]+)\)/g)) {
+    const pages = [...new Set([...inside.matchAll(PAGES)].map(m => m[1].replace(/\s+/g, '')))];
+    const named = articles(inside);
+    if (!pages.length && !named.length) continue;
+    const source = inside.split(',').map(part => documentIn(part.trim(), references)).find(Boolean);
+    if (source) last = source;
+    const citation = { document: last, article: named.join('; ') || null, pages, retrieved: last ? wasRetrieved(last, references) : null };
+    if (!found.some(c => JSON.stringify(c) === JSON.stringify(citation))) found.push(citation);
+  }
+  return found;
+}
+export const citationLabel = (c: Citation) => [c.document ?? 'document not named', c.article ?? 'no article',
+  c.pages.length ? `p. ${c.pages.join(', ')}` : 'no page', ...(c.retrieved === false ? ['not among the retrieved documents'] : [])].join(' · ');
+const sameArticle = (a: string, b: string) => a === b || a.startsWith(`${b}§`) || b.startsWith(`${a}§`);
+// Where a rule that may apply was cited: the citations of its article in the legal answer it links to.
+export function sourcesFor(item: TraceData, events: StreamEvent[]): Citation[] {
+  if (!item.source) return [];
+  const answer = events.map(dataOf).findLast(d => d.answer && !d.error && turnKey(d) === turnKey(item.source));
+  if (!answer) return [];
+  const wanted = articles(text(item.article)).map(articleKey);
+  return citationsIn(text(answer.answer), answer.references)
+    .filter(c => articles(c.article ?? '').map(articleKey).some(k => wanted.some(w => sameArticle(k, w))));
+}
 export type BasisRow = { title: string; text: string; lines: string[] };
 export type ProcessEntry = StreamEvent & { last_sequence?: number; last_elapsed?: number; count: number };
 
@@ -50,7 +92,7 @@ export function buildTrace(events: StreamEvent[]) {
   const kept = new Set(articles(legal.map(c => `${c.article ?? ''} ${c.source_as_cited ?? ''} ${c.rule ?? ''}`).join(' ')).map(articleKey));
   const citations: CitationRow[] = [...answers].map(([key, answer]) => {
     const named = articles(text(answer.answer));
-    return { turn: turnName(answer), goal: text(answer.goal || questions.get(key)?.goal), articles: named, carried: named.filter(a => kept.has(articleKey(a))), documents: documents(answer.references) };
+    return { turn: turnName(answer), goal: text(answer.goal || questions.get(key)?.goal), articles: named, carried: named.filter(a => kept.has(articleKey(a))), documents: documents(answer.references), cited: citationsIn(text(answer.answer), answer.references) };
   });
   const factMap = new Map((facts ?? []).map(f => [f.id, f]));
   const basis: BasisRow[] = [];
@@ -98,9 +140,9 @@ export function buildTrace(events: StreamEvent[]) {
 const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 export function traceReport(name: string, events: StreamEvent[]) {
   const trace = buildTrace(events);
-  const parts = [`# Debug trace · ${name}`, `Events: ${events.length}`, '## Articles per legal turn',
-    '| Turn | Goal | Articles named | Carried into review | Documents |', '|---|---|---|---|---|',
-    ...trace.citations.map(row => `| ${[row.turn, row.goal, row.articles.join(', ') || 'none', row.carried.join(', ') || '—', row.documents.join(', ') || 'none'].map(cell).join(' | ')} |`),
+  const parts = [`# Debug trace · ${name}`, `Events: ${events.length}`, '## Citations per legal turn',
+    '| Turn | Goal | Cited: document · article · page | Carried into review | Documents retrieved |', '|---|---|---|---|---|',
+    ...trace.citations.map(row => `| ${[row.turn, row.goal, row.cited.map(citationLabel).join('; ') || 'none', row.carried.join(', ') || '—', row.documents.join(', ') || 'none'].map(cell).join(' | ')} |`),
     '## What each point rests on', ...trace.basis.map(row => `### ${row.title}\n\n${row.text}\n\n${row.lines.map(line => `- ${line}`).join('\n')}`),
     '## Tracking facts', ...(trace.facts ?? []).map(f => `- ${f.id} · ${f.group}: ${f.statement}`), '## Complete process'];
   for (const event of trace.process) {

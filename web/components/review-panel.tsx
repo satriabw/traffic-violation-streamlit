@@ -8,7 +8,8 @@ import { get, post, readEvents } from '@/lib/api';
 import { answeredBy, useModels } from '@/lib/models';
 import { canReview as mayReview, runPath, scopedProgress, shownReview, streamPath, type TaggedProgress, waitingInLine } from '@/lib/review-view';
 import { followReview } from '@/lib/review-stream';
-import type { ModelReview, Recommendation, ReviewDoc } from '@/lib/types';
+import type { ModelReview, Recommendation, ReviewDoc, StreamEvent } from '@/lib/types';
+import { citationLabel, sourcesFor, type Citation } from '@/lib/trace';
 import { Markdown } from '@/components/markdown';
 import { ErrorAlert } from '@/components/notice';
 import { TraceView } from '@/components/trace-view';
@@ -99,7 +100,7 @@ export function ReviewPanel({ siteId, violationId, updatedAt, stepsContainer }: 
     {review.isError && <ErrorAlert error={review.error} />}
     {runs.isError && <ErrorAlert error={runs.error} />}
     {(runs.isPending || review.isPending && !!shownId) && !following && <Loading variant="panel" label="Loading review…" />}
-    {completed && <FinishedReview review={completed} />}
+    {completed && <FinishedReview review={completed} events={events} />}
     {completed && answeredBy(events, models.data, run?.model_id) && <p className="text-sm text-muted-foreground">Answered by {answeredBy(events, models.data, run?.model_id)}</p>}
     {completed && feedbackRunId && <ReviewRubricForm key={feedbackRunId} siteId={siteId} violationId={violationId} runId={feedbackRunId}
       falseDetection={completed.flag_check?.status === 'does_not_stand' || completed.flag_check?.status === 'riding'} />}
@@ -120,7 +121,11 @@ function Advice({ title, items }: { title: string; items?: Recommendation[] }) {
   return <div className="space-y-2"><h3 className="font-semibold">{title}</h3><ul className="list-disc space-y-2 pl-5">{items.map((item, i) => <li key={i}><Markdown text={item.text} /></li>)}</ul></div>;
 }
 
-export function FinishedReview({ review }: { review: ReviewDoc }) {
+function Cited({ sources }: { sources: Citation[] }) {
+  return <p className="text-xs text-muted-foreground">{sources.length ? `Cited in: ${sources.map(citationLabel).join('; ')}` : 'Where the legal source cited this article was not found in its answer.'}</p>;
+}
+
+export function FinishedReview({ review, events = [] }: { review: ReviewDoc; events?: StreamEvent[] }) {
   const clerk = review.clerk_recommendation;
   const flag = review.flag_check;
   return <div className="space-y-5">
@@ -130,7 +135,7 @@ export function FinishedReview({ review }: { review: ReviewDoc }) {
     {review.summary && <Markdown text={review.summary} />}
     <Advice title="For the driver" items={review.driver_recommendations} />
     <Advice title="For the site" items={review.site_recommendations} />
-    {review.legal_candidates?.length > 0 && <div className="space-y-2"><h3 className="font-semibold">Rules that may apply</h3><ul className="list-disc space-y-2 pl-5">{review.legal_candidates.map((candidate, i) => <li key={i}><strong>{candidate.article || 'article not given by the legal source'}</strong> · <Markdown text={candidate.rule} /></li>)}</ul><p className="text-sm text-muted-foreground">Candidates as the legal source cited them, not a legal finding: the clerk decides.</p></div>}
+    {review.legal_candidates?.length > 0 && <div className="space-y-2"><h3 className="font-semibold">Rules that may apply</h3><ul className="list-disc space-y-2 pl-5">{review.legal_candidates.map((candidate, i) => <li key={i}><strong>{candidate.article || 'article not given by the legal source'}</strong> · <Markdown text={candidate.rule} />{events.length > 0 && <Cited sources={sourcesFor(candidate, events)} />}</li>)}</ul><p className="text-sm text-muted-foreground">Candidates as the legal source cited them, not a legal finding: the clerk decides.</p></div>}
     {review.still_unsure?.length > 0 && <div><h3 className="font-semibold">Still unsure</h3><ul className="list-disc space-y-2 pl-5">{review.still_unsure.map((text, i) => <li key={i}><Markdown text={text} /></li>)}</ul></div>}
     </div></details>
   </div>;
