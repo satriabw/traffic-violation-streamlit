@@ -134,13 +134,15 @@ export function buildTrace(events: StreamEvent[]) {
     }
   }
   legal.forEach(item => show('Candidate rule', item.rule, item));
-  return { citations, basis, facts, review, process: processEntries(events) };
+  // The university chats the legal answers came from: one per review, one per violation chat.
+  const legalChats = [...new Set([...answers.values()].map(a => text(a.chat_id)).filter(Boolean))];
+  return { citations, basis, facts, review, legalChats, process: processEntries(events) };
 }
 
 const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 export function traceReport(name: string, events: StreamEvent[]) {
   const trace = buildTrace(events);
-  const parts = [`# Debug trace · ${name}`, `Events: ${events.length}`, '## Citations per legal turn',
+  const parts = [`# Debug trace · ${name}`, `Events: ${events.length}`, ...(trace.legalChats.length ? [`Legal source chat: ${trace.legalChats.join(', ')}`] : []), '## Citations per legal turn',
     '| Turn | Goal | Cited: document · article · page | Carried into review | Documents retrieved |', '|---|---|---|---|---|',
     ...trace.citations.map(row => `| ${[row.turn, row.goal, row.cited.map(citationLabel).join('; ') || 'none', row.carried.join(', ') || '—', row.documents.join(', ') || 'none'].map(cell).join(' | ')} |`),
     '## What each point rests on', ...trace.basis.map(row => `### ${row.title}\n\n${row.text}\n\n${row.lines.map(line => `- ${line}`).join('\n')}`),

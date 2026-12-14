@@ -52,6 +52,12 @@ describe('detailed review trace', () => {
     expect(sourcesFor({ ...candidate, source: { tool: 'another', turn: 1 } }, clone)).toEqual([]);
     expect(buildTrace(events).citations[0].cited).toEqual([]);
   });
+  it('lists the university chats the legal answers came from', () => {
+    const answer = (turn: number, chat_id: string) => ({ sequence: turn, type: 'answer', data: { tool: 'law', turn, answer: 'Yield.', chat_id } });
+    const trace: StreamEvent[] = [answer(1, 'c-1'), answer(2, 'c-1'), answer(3, 'c-2')];
+    expect(buildTrace(trace).legalChats).toEqual(['c-1', 'c-2']);
+    expect(traceReport('x', trace)).toContain('Legal source chat: c-1, c-2');
+  });
   it('does not falsely validate quotes or citations from another tool', () => {
     const clone = structuredClone(events);
     clone[3].data.review.legal_candidates[0].source.tool = 'another';
