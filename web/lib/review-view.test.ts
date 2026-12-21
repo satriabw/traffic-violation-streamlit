@@ -5,7 +5,7 @@ import type { Feedback, ModelListing, ModelReview, ReviewDoc } from './types';
 
 const listing = (usable: boolean): ModelListing => ({ chosen: 'm', chosen_at: null, models: [{ id: 'm', display: 'A · M', provider: 'a', usable, reason: null }] });
 const run = (over: Partial<ModelReview>): ModelReview => ({ violation_id: 'v', review_id: 'r', model_id: 'm', status: 'completed', created_at: null, run_id: null, ...over });
-const row = (over: Partial<Feedback>): Feedback => ({ id: 'f', run_id: 'a', satisfied: 3, sure: 3, suggestion: null, created_at: '2026-11-30T10:00:00Z', ...over });
+const row = (over: Partial<Feedback>): Feedback => ({ id: 'f', run_id: 'a', suggestion: null, created_at: '2026-11-30T10:00:00Z', ...over });
 
 describe('review button', () => {
   it('is available whenever the chosen model is usable, whatever runs exist', () => {
@@ -34,9 +34,9 @@ describe('verdict of a run', () => {
 
 describe('last feedback of a run', () => {
   const saved = [
-    row({ id: '1', run_id: 'a', satisfied: 1, created_at: '2026-11-30T10:00:00Z' }),
-    row({ id: '2', run_id: 'a', satisfied: 5, created_at: '2026-11-30T11:00:00Z' }),
-    row({ id: '3', run_id: 'b', satisfied: 2, created_at: '2026-11-30T12:00:00Z' }),
+    row({ id: '1', run_id: 'a', created_at: '2026-11-30T10:00:00Z' }),
+    row({ id: '2', run_id: 'a', created_at: '2026-11-30T11:00:00Z' }),
+    row({ id: '3', run_id: 'b', created_at: '2026-11-30T12:00:00Z' }),
     row({ id: '4', run_id: null, created_at: '2026-11-30T13:00:00Z' }),
   ];
   it('gives each run of the same model its own, newest first', () => {

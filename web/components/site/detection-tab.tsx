@@ -58,7 +58,7 @@ export function DetectionTab({ siteId }: { siteId: string }) {
     })),
   });
   const start = useMutation({
-    mutationFn: () => post<Session>(`${path}/detect`, types.length ? { types } : {}),
+    mutationFn: () => post<Session>(`${path}/sources/${encodeURIComponent(source.data!.id)}/detect`, types.length ? { types } : {}),
     onSuccess: async (value) => {
       setSession(value);
       setBefore(violations.data?.total ?? null);

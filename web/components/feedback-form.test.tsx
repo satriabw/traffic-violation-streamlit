@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { FeedbackForm, ReviewRubricForm, VerdictForm, rubricScore, runIdOf } from './feedback-form';
+import { ReviewRubricForm, VerdictForm, rubricScore, runIdOf } from './feedback-form';
 
 const LISTING = { chosen: 'claude-sonnet-5-5', chosen_at: null, models: [{ id: 'claude-sonnet-5-5', display: 'Claude · Sonnet', provider: 'claude', usable: true, reason: null }] };
 const RUBRIC = {
@@ -23,7 +23,7 @@ const review = (runId: string, falseDetection = false) =>
 const verdict = <VerdictForm siteId="site" violationId="violation" />;
 
 describe('expert feedback', () => {
-  it('asks the expert\'s yes-or-no questions about a review, the 1-5 pair about a chat answer, and yes or no with a reason about the clip', () => {
+  it('asks the expert\'s yes-or-no questions about a review and yes or no with a reason about the clip', () => {
     const html = render(review('run-a'));
     expect(html).toContain('Is the identified violation correct?');
     expect(html).toContain('Is the explanation under “Why this recommendation” correct?');
@@ -32,9 +32,6 @@ describe('expert feedback', () => {
     expect(html).toContain('Score: 0 / 8');
     expect(html).not.toContain('Did the AI correctly identify a false detection?');
     expect(render(review('run-a', true))).toContain('Did the AI correctly identify a false detection?');
-    const chat = render(<FeedbackForm siteId="site" violationId="violation" runId="run-a" />);
-    expect(chat).toContain('How satisfied are you with the answer?');
-    expect(chat).toContain('(1 = not at all, 5 = completely (expert))');
     const clip = render(verdict);
     expect(clip).toContain('Is this a real violation?');
     expect(clip).toContain('>Yes<');
@@ -44,8 +41,8 @@ describe('expert feedback', () => {
 
   it('shows the latest feedback given on the same answer only, with its score and comment', () => {
     const saved = [
-      { id: '1', run_id: null, satisfied: null, sure: null, suggestion: 'walked the bike', real_violation: false, created_at: '2026-11-12T10:00:00Z' },
-      { id: '2', run_id: 'run-a', satisfied: null, sure: null, rubric: RUBRIC, suggestion: 'wrong article', model: 'claude-sonnet-5-5', created_at: '2026-11-12T10:01:00Z' },
+      { id: '1', run_id: null, suggestion: 'walked the bike', real_violation: false, created_at: '2026-11-12T10:00:00Z' },
+      { id: '2', run_id: 'run-a', rubric: RUBRIC, suggestion: 'wrong article', model: 'claude-sonnet-5-5', created_at: '2026-11-12T10:01:00Z' },
     ];
     expect(render(review('run-a'), saved)).toContain('Last saved: score 5 / 8 · Claude · Sonnet · 12 Nov 2026, 10:01:00 UTC · “wrong article”');
     expect(render(review('run-b'), saved)).not.toContain('Last saved');
