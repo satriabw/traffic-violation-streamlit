@@ -183,8 +183,7 @@ export type ReviewState = {
 };
 export type ChatSummary = Timestamps & {
   id: string;
-  subject_kind: string;
-  subject_id: string;
+  violation_id: string;
   title: string | null;
   status: 'idle' | 'answering' | 'failed';
   questions: number;
