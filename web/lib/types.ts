@@ -210,11 +210,16 @@ export type StreamEvent = {
 };
 export type Feedback = {
   id: string;
-  run_id: string | null;
+  run_id: string;
   suggestion: string | null;
-  real_violation?: boolean | null;
   rubric?: Rubric | null;
   model?: string | null;
+  created_at: string;
+};
+export type Verdict = {
+  id: string;
+  real_violation: boolean;
+  comment: string | null;
   created_at: string;
 };
 export type Rubric = {

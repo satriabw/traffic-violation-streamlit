@@ -11,10 +11,11 @@ const RUBRIC = {
   unsure_visible: true, confusing_wording: false,
 };
 
-function render(form: React.ReactElement, saved: unknown[] = []) {
+function render(form: React.ReactElement, saved: unknown[] = [], given: unknown = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['models'], LISTING);
   client.setQueryData(['feedback', 'site', 'violation'], saved);
+  client.setQueryData(['verdict', 'site', 'violation'], given);
   return renderToStaticMarkup(<QueryClientProvider client={client}>{form}</QueryClientProvider>);
 }
 
@@ -41,12 +42,11 @@ describe('expert feedback', () => {
 
   it('shows the latest feedback given on the same answer only, with its score and comment', () => {
     const saved = [
-      { id: '1', run_id: null, suggestion: 'walked the bike', real_violation: false, created_at: '2026-11-12T10:00:00Z' },
       { id: '2', run_id: 'run-a', rubric: RUBRIC, suggestion: 'wrong article', model: 'claude-sonnet-5-5', created_at: '2026-11-12T10:01:00Z' },
     ];
     expect(render(review('run-a'), saved)).toContain('Last saved: score 5 / 8 · Claude · Sonnet · 12 Nov 2026, 10:01:00 UTC · “wrong article”');
     expect(render(review('run-b'), saved)).not.toContain('Last saved');
-    const labelled = render(verdict, saved);
+    const labelled = render(verdict, saved, { id: '1', comment: 'walked the bike', real_violation: false, created_at: '2026-11-12T10:00:00Z' });
     expect(labelled).toContain('Labelled not a violation · 12 Nov 2026, 10:00:00 UTC · “walked the bike”');
     expect(labelled).not.toContain('>Yes<');
   });

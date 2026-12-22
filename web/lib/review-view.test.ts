@@ -37,7 +37,6 @@ describe('last feedback of a run', () => {
     row({ id: '1', run_id: 'a', created_at: '2026-11-30T10:00:00Z' }),
     row({ id: '2', run_id: 'a', created_at: '2026-11-30T11:00:00Z' }),
     row({ id: '3', run_id: 'b', created_at: '2026-11-30T12:00:00Z' }),
-    row({ id: '4', run_id: null, created_at: '2026-11-30T13:00:00Z' }),
   ];
   it('gives each run of the same model its own, newest first', () => {
     expect(lastFeedback(saved, 'a')?.id).toBe('2');

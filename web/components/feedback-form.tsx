@@ -7,7 +7,7 @@ import { get, post } from '@/lib/api';
 import { displayOf, useModels } from '@/lib/models';
 import { ts } from '@/lib/format';
 import { lastFeedback } from '@/lib/review-view';
-import type { Feedback, Rubric, StreamEvent } from '@/lib/types';
+import type { Feedback, Rubric, StreamEvent, Verdict } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { Button } from '@/components/ui/button';
 
@@ -34,31 +34,31 @@ function YesNo({ question, value, onChange }: { question: string; value: boolean
   </div>;
 }
 
-const feedbackPath = (siteId: string, violationId: string) =>
-  `/sites/${encodeURIComponent(siteId)}/violations/${encodeURIComponent(violationId)}/feedback`;
+const violationPath = (siteId: string, violationId: string) =>
+  `/sites/${encodeURIComponent(siteId)}/violations/${encodeURIComponent(violationId)}`;
 
 // The expert's label for the clip itself: yes or no with an optional reason, asked once.
 export function VerdictForm({ siteId, violationId }: { siteId: string; violationId: string }) {
   const client = useQueryClient();
-  const path = feedbackPath(siteId, violationId);
+  const path = `${violationPath(siteId, violationId)}/verdict`;
   const [answer, setAnswer] = useState<boolean | undefined>();
   const [why, setWhy] = useState('');
-  const saved = useQuery({ queryKey: ['feedback', siteId, violationId], queryFn: () => get<Feedback[]>(path) });
+  const saved = useQuery({ queryKey: ['verdict', siteId, violationId], queryFn: () => get<Verdict | null>(path) });
   const send = useMutation({
-    mutationFn: () => post<Feedback>(path, { real_violation: answer, suggestion: why.trim() || null }),
+    mutationFn: () => post<Verdict>(path, { real_violation: answer, comment: why.trim() || null }),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['feedback', siteId, violationId] });
+      void client.invalidateQueries({ queryKey: ['verdict', siteId, violationId] });
       void client.invalidateQueries({ queryKey: ['violation', siteId, violationId] });
     },
   });
-  const last = saved.data?.filter(item => item.run_id === null && item.real_violation != null).at(-1);
+  const last = saved.data;
   return <section className="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
     <div className="space-y-1 border-b bg-muted/25 px-4 py-4 sm:px-5">
       <h3 className="text-sm font-semibold">Is this a real violation?</h3>
       <p className="text-xs leading-5 text-muted-foreground">Your label for the clip itself, not for the AI&apos;s answer.</p>
     </div>
     <div className="space-y-3 p-4 sm:p-5" role="status">
-      {last ? <p className="inline-flex flex-wrap items-center gap-1.5 text-sm"><Check aria-hidden="true" className="size-4" />Labelled {last.real_violation ? 'a real violation' : 'not a violation'} · {ts(last.created_at)}{last.suggestion && ` · “${last.suggestion}”`}</p>
+      {last ? <p className="inline-flex flex-wrap items-center gap-1.5 text-sm"><Check aria-hidden="true" className="size-4" />Labelled {last.real_violation ? 'a real violation' : 'not a violation'} · {ts(last.created_at)}{last.comment && ` · “${last.comment}”`}</p>
         : saved.isSuccess && <>
           <div className="grid max-w-xs grid-cols-2 gap-2">{([['Yes', true], ['No', false]] as const).map(([word, value]) =>
             <Button key={word} type="button" size="sm" variant={answer === value ? 'default' : 'outline'} aria-pressed={answer === value} className="h-10 w-full" onClick={() => setAnswer(value)}>{word}</Button>)}</div>
@@ -88,7 +88,7 @@ export function ReviewRubricForm({ siteId, violationId, runId, falseDetection }:
   siteId: string; violationId: string; runId: string; falseDetection: boolean;
 }) {
   const client = useQueryClient();
-  const path = feedbackPath(siteId, violationId);
+  const path = `${violationPath(siteId, violationId)}/feedback`;
   const caught = 'Did the AI correctly identify a false detection?';
   const nextStep: [RubricKey, string][] = [
     ['violation_correct', falseDetection ? caught : 'Is the identified violation correct?'],
