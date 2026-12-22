@@ -19,13 +19,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const starter = {
   version: 1,
+  camera: { width: 1280, height: 720 },
   violations: ['pdx_violation'],
   regions: {
     lanes: [{ id: 'lane_1', points: [[115, 640], [430, 640], [400, 470], [210, 470]] }],
     traffic_lights: [{ id: 'tl_1', points: [[610, 90], [650, 90], [650, 160], [610, 160]], controls: ['lane_1'] }],
     rois: [{ id: 'crosswalk_1', points: [[100, 430], [700, 430], [700, 520], [100, 520]] }],
   },
-  rules: { pdx_violation: { rois: ['crosswalk_1'] } },
 };
 const starterBody = JSON.stringify(starter, null, 2);
 
@@ -82,7 +82,7 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-        <div className="flex items-center gap-3">{ready ? <Check className="size-4 text-emerald-600" /> : <Circle className="size-4 text-muted-foreground" />}<div><p className="text-sm font-medium">{ready ? 'Ready for detection' : 'Start with a video or live feed'}</p><p className="mt-1 text-xs text-muted-foreground">{ready ? 'You can refine the optional documents below.' : 'Configuration and calibration can be added later.'}</p></div></div>
+        <div className="flex items-center gap-3">{ready ? <Check className="size-4 text-emerald-600" /> : <Circle className="size-4 text-muted-foreground" />}<div><p className="text-sm font-medium">{ready ? 'Ready for detection' : 'Start with a video or live feed'}</p><p className="mt-1 text-xs text-muted-foreground">{ready ? 'Detection also needs a scene configuration below. Calibration is optional.' : 'Detection also needs a scene configuration. Calibration is optional.'}</p></div></div>
         <Button size="sm" disabled={!ready} onClick={onDetection}>Go to detection<ArrowRight className="size-3.5" /></Button>
       </div>
       {configuration.isError && <ErrorAlert error={configuration.error} />}{calibration.isError && <ErrorAlert error={calibration.error} />}
@@ -155,12 +155,12 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
         </TabsContent>
         <TabsContent value="configuration">
       <DocumentCard expanded siteId={siteId} resource="configurations" title="Scene configuration" blurb="Choose the road areas and rules to check. Add a configuration file with your lanes, crossing areas and traffic lights.">
-        <details className="border-t pt-4 text-sm"><summary className="cursor-pointer text-muted-foreground">Need a starting point?</summary><div className="mt-4 space-y-3"><p className="leading-relaxed text-muted-foreground">Download the example and adjust the areas to your camera. Use format version 1 and at least three points for each area.</p><Button variant="outline" size="sm" onClick={downloadStarter}>Download config.json</Button><details><summary className="cursor-pointer text-muted-foreground">Preview example</summary><pre className="mt-3 overflow-auto rounded-lg bg-muted p-4 text-xs"><code>{starterBody}</code></pre></details></div></details>
+        <details className="border-t pt-4 text-sm"><summary className="cursor-pointer text-muted-foreground">Need a starting point?</summary><div className="mt-4 space-y-3"><p className="leading-relaxed text-muted-foreground">Download the example and adjust the areas to your camera. Set the camera size to your video&rsquo;s width and height. Use format version 1 and at least three points for each area.</p><Button variant="outline" size="sm" onClick={downloadStarter}>Download config.json</Button><details><summary className="cursor-pointer text-muted-foreground">Preview example</summary><pre className="mt-3 overflow-auto rounded-lg bg-muted p-4 text-xs"><code>{starterBody}</code></pre></details></div></details>
       </DocumentCard>
         </TabsContent>
         <TabsContent value="calibration"><DocumentCard expanded siteId={siteId} resource="calibrations" title="Camera calibration" blurb="Convert positions in the image into distances on the road. Add a calibration file to estimate vehicle paths and speeds." /></TabsContent>
       </Tabs>
-      <p className="px-1 pt-2 text-xs leading-relaxed text-muted-foreground">A source is required. Configuration enables rules for your scene; calibration enables distance and speed estimates.</p>
+      <p className="px-1 pt-2 text-xs leading-relaxed text-muted-foreground">A source and a scene configuration are required. The configuration says which rules to check; calibration enables distance and speed estimates.</p>
     </div>
   );
 }

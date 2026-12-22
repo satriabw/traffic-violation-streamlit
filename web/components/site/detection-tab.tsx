@@ -120,8 +120,9 @@ export function DetectionTab({ siteId }: { siteId: string }) {
         <CardContent className="space-y-4">
         <fieldset className="space-y-2">
           <legend>Violation types</legend>
-          <p className="text-sm text-muted-foreground">Only the types switched on for this site are listed. Leave empty to check all of them.</p>
+          <p className="text-sm text-muted-foreground">Only the types this site&rsquo;s configuration has rules for are listed. Leave empty to check all of them.</p>
           {available.isError && <ErrorAlert error={available.error} />}
+          {available.data?.length === 0 && <p>Nothing can be checked yet. Add a scene configuration on Site Setup, or upload it again if it was added before 22 December 2026.</p>}
           {available.data?.map((type) => (
             <label key={type} className="flex items-center gap-2">
               <Checkbox aria-label={type.replaceAll('_', ' ')} checked={types.includes(type)} onCheckedChange={checked => setTypes(current => checked ? [...current, type] : current.filter(item => item !== type))} />
@@ -129,9 +130,9 @@ export function DetectionTab({ siteId }: { siteId: string }) {
             </label>
           ))}
         </fieldset>
-        {!types.length && <p>None selected: every switched-on violation type will be checked.</p>}
+        {!types.length && !!available.data?.length && <p>None selected: every type listed will be checked.</p>}
         <div className="flex gap-3">
-          <Button disabled={!active || !(active.kind === 'stream' || metadata?.fps) || start.isPending} onClick={() => start.mutate()}>Start detection</Button>
+          <Button disabled={!active || !available.data?.length || !(active.kind === 'stream' || metadata?.fps) || start.isPending} onClick={() => start.mutate()}>Start detection</Button>
           {active?.kind === 'stream' && <Button variant="outline" disabled={stop.isPending} onClick={() => stop.mutate()}>Stop recording</Button>}
         </div>
         {start.isError && <ErrorAlert error={start.error} />}
