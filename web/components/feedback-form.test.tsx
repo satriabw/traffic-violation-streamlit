@@ -40,12 +40,14 @@ describe('expert feedback', () => {
     expect(clip).not.toContain('Score');
   });
 
-  it('shows the latest feedback given on the same answer only, with its score and comment', () => {
+  it('shows a rated review\'s rating instead of the questions, and still asks about another review', () => {
     const saved = [
       { id: '2', run_id: 'run-a', rubric: RUBRIC, suggestion: 'wrong article', model: 'claude-sonnet-5-5', created_at: '2026-11-12T10:01:00Z' },
     ];
-    expect(render(review('run-a'), saved)).toContain('Last saved: score 5 / 8 · Claude · Sonnet · 12 Nov 2026, 10:01:00 UTC · “wrong article”');
-    expect(render(review('run-b'), saved)).not.toContain('Last saved');
+    const rated = render(review('run-a'), saved);
+    expect(rated).not.toContain('Is the correct law cited?');
+    expect(rated).toContain('Rated: score 5 / 8 · Claude · Sonnet · 12 Nov 2026, 10:01:00 UTC · “wrong article”');
+    expect(render(review('run-b'), saved)).toContain('Is the correct law cited?');
     const labelled = render(verdict, saved, { id: '1', comment: 'walked the bike', real_violation: false, created_at: '2026-11-12T10:00:00Z' });
     expect(labelled).toContain('Labelled not a violation · 12 Nov 2026, 10:00:00 UTC · “walked the bike”');
     expect(labelled).not.toContain('>Yes<');

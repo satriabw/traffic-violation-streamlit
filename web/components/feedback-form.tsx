@@ -112,13 +112,16 @@ export function ReviewRubricForm({ siteId, violationId, runId, falseDetection }:
       run_id: runId, suggestion: comment.trim() || null,
       rubric: { ...answers, ...Object.fromEntries(DEDUCTIONS.map(([key]) => [key, Boolean(answers[key])])) },
     }),
-    onSuccess: () => {
-      setAnswers({}); setComment('');
-      void client.invalidateQueries({ queryKey: ['feedback', siteId, violationId] });
-    },
+    onSettled: () => client.invalidateQueries({ queryKey: ['feedback', siteId, violationId] }),
   });
   const models = useModels();
   const last = lastFeedback(saved.data ?? [], runId);
+  if (saved.isPending) return null;
+  if (last?.rubric) return <section className="space-y-1 rounded-xl border bg-card p-4 text-card-foreground shadow-sm" role="status">
+    <h3 className="text-sm font-semibold">Rate the AI&apos;s review</h3>
+    <p className="flex flex-wrap items-center gap-1.5 text-sm"><Check aria-hidden="true" className="size-4" />Rated: score {rubricScore(last.rubric)} / {QUESTIONS}{last.model && ` · ${displayOf(last.model, models.data)}`} · {ts(last.created_at)}{last.suggestion && ` · “${last.suggestion}”`}</p>
+    <p className="text-xs leading-5 text-muted-foreground">A review is rated once. To rate again, press “Review again” for a new one.</p>
+  </section>;
   const group = (title: string, items: [RubricKey, string][], first: number) => <fieldset className="space-y-1">
     <legend className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</legend>
     <div className="divide-y">{items.map(([key, question], i) => <YesNo key={key} question={`${first + i}. ${question}`} value={answers[key]} onChange={value => set(key, value)} />)}</div>
@@ -147,11 +150,9 @@ export function ReviewRubricForm({ siteId, violationId, runId, falseDetection }:
     <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/25 px-4 py-3 @sm:px-5">
       <div className="space-y-0.5 text-xs leading-5 text-muted-foreground" role="status">
         <p className="text-sm font-medium text-foreground">Score: {rubricScore(answers)} / {QUESTIONS}</p>
-        {send.isSuccess ? <span className="inline-flex items-center gap-1.5"><Check aria-hidden="true" className="size-3.5" />Rating saved</span>
-          : last?.rubric ? <span>Last saved: score {rubricScore(last.rubric)} / {QUESTIONS}{last.model && ` · ${displayOf(last.model, models.data)}`} · {ts(last.created_at)}{last.suggestion && ` · “${last.suggestion}”`}</span>
-          : <span>Answer all eight questions to save.</span>}
+        <span>Answer all eight questions to save. A review is rated once.</span>
       </div>
-      <Button type="submit" disabled={!ready || send.isPending}>{send.isPending ? 'Saving…' : 'Save rating'}</Button>
+      <Button type="submit" disabled={!ready || send.isPending || send.isSuccess}>{send.isPending ? 'Saving…' : 'Save rating'}</Button>
     </div>
   </form>;
 }
