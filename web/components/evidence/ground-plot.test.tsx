@@ -6,7 +6,7 @@ import { BoxesOverlay } from './boxes-overlay';
 import { colourMap, type Track } from '@/lib/evidence';
 
 const track: Track = {
-  trackId: 7, kind: 'vehicle', frameIdxs: [0, 100],
+  trackId: 7, labelAtDetection: 'car', frameIdxs: [0, 100],
   bboxes: [[10, 20, 50, 60], [20, 30, 60, 70]],
   trajectory: [[0, 0], [10, 10]], speed: [12.3, 14],
 };
@@ -15,7 +15,7 @@ const colours = new Map([[7, '#2a78d6']]);
 describe('evidence presentation', () => {
   it('marks the nearest valid path point even beyond the box sample cutoff', () => {
     const html = renderToStaticMarkup(<GroundPlot tracks={[track]} colours={colours} fps={10} violationT={8} zones={[]} view={null} />);
-    expect(html).toContain('veh #7 at 10.00 s');
+    expect(html).toContain('car #7 at 10.00 s');
     expect(html).toContain('ground plane x (m)');
     expect(html).toContain('ground plane y (m)');
   });
@@ -39,10 +39,10 @@ describe('evidence presentation', () => {
     const other = { ...track, trackId: 8 };
     const html = renderToStaticMarkup(<BoxesOverlay src="/frame.jpg" tracks={[track, other]} frame={0} sourceSize={[1920, 1080]} colours={colours} violatorId={7} />);
     expect(html).toContain('viewBox="0 0 1920 1080"');
-    expect(html).toContain('veh #7 · judged 12.3 m/s');
+    expect(html).toContain('car #7 · judged 12.3 m/s');
     const found = renderToStaticMarkup(<BoxesOverlay src="/frame.jpg" tracks={[track, other]} frame={0} sourceSize={[1920, 1080]} colours={colourMap([8])} violatorId={7} involvedIds={[8]} />);
-    expect(found).toContain('veh #8 · involved');
-    expect(html).not.toContain('veh #8');
+    expect(found).toContain('car #8 · involved');
+    expect(html).not.toContain('car #8');
     expect(html).toContain('#94a3b8');
   });
 

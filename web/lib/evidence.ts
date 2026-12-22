@@ -12,8 +12,7 @@ export const IMPLAUSIBLE_SPEED_MS = 60;
 
 type Point = [number, number];
 type Metadata = {
-  vehicles?: Partial<RawTrack>[] | null;
-  pedestrians?: Partial<RawTrack>[] | null;
+  road_users?: Partial<RawTrack>[] | null;
   ground_from_pixel?: number[][] | null;
 };
 type Region = {
@@ -24,7 +23,8 @@ type Region = {
 type Configuration = { regions?: Record<string, Region[] | null> | null };
 export type Track = {
   trackId: number;
-  kind: 'vehicle' | 'pedestrian';
+  // The detector's label on the frame the rule fired, which is what the rule judged.
+  labelAtDetection: string;
   frameIdxs: number[];
   bboxes: number[][];
   trajectory: (number[] | null)[];
@@ -37,27 +37,19 @@ export type GroundZone = {
   points: Point[];
 };
 
-export function label(track: Track): string {
-  return `${track.kind.slice(0, 3)} #${track.trackId}`;
+export function getTrackLabel(track: Track): string {
+  return `${track.labelAtDetection} #${track.trackId}`;
 }
 
-export function tracksOf(metadata: Metadata | null | undefined): Track[] {
-  const tracks: Track[] = [];
-  for (const kind of ['vehicle', 'pedestrian'] as const) {
-    const rows = kind === 'vehicle' ? metadata?.vehicles : metadata?.pedestrians;
-    for (const raw of rows ?? []) {
-      if (raw.track_id == null) continue;
-      tracks.push({
-        trackId: raw.track_id,
-        kind,
-        frameIdxs: [...(raw.frame_idxs ?? [])],
-        bboxes: (raw.bboxes ?? []).map(box => [...box]),
-        trajectory: (raw.trajectory ?? []).map(point => point ? [...point] : null),
-        speed: [...(raw.speed ?? [])],
-      });
-    }
-  }
-  return tracks;
+export function getTracks(metadata: Metadata | null | undefined, detectionFrame: number | null | undefined): Track[] {
+  return (metadata?.road_users ?? []).flatMap(rawTrack => rawTrack.track_id == null ? [] : [{
+    trackId: rawTrack.track_id,
+    labelAtDetection: rawTrack.class_names?.[rawTrack.frame_idxs?.indexOf(detectionFrame ?? NaN) ?? -1] ?? 'road user',
+    frameIdxs: [...(rawTrack.frame_idxs ?? [])],
+    bboxes: (rawTrack.bboxes ?? []).map(box => [...box]),
+    trajectory: (rawTrack.trajectory ?? []).map(point => point ? [...point] : null),
+    speed: [...(rawTrack.speed ?? [])],
+  }]);
 }
 
 export function sampleAt(track: Track, frame: number | null | undefined): number | null {
@@ -85,7 +77,7 @@ export function speedAt(track: Track, frame: number | null | undefined): number 
 }
 
 // The violator, then each road user the rule's checks found when it fired, as the API reads them from its trace.
-export function involved(
+export function getInvolvedTracks(
   tracks: Track[],
   violatorId: number | null | undefined,
   involvedIds: readonly number[] | null | undefined,

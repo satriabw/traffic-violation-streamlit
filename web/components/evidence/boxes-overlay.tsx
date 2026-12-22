@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { bboxAt, label, MUTED, placeLabels, speedAt, type Track } from '@/lib/evidence';
+import { bboxAt, getTrackLabel, MUTED, placeLabels, speedAt, type Track } from '@/lib/evidence';
 import { safeUrl } from '@/lib/format';
 
 export function BoxesOverlay({ src, tracks, frame, sourceSize, colours, violatorId, involvedIds = [] }: {
@@ -25,7 +25,7 @@ export function BoxesOverlay({ src, tracks, frame, sourceSize, colours, violator
     if (!box || box.length < 4 || !box.every(Number.isFinite)) return [];
     const speed = speedAt(track, frame);
     const role = track.trackId === violatorId ? ' · judged' : involvedIds.includes(track.trackId) ? ' · involved' : '';
-    const text = label(track) + role
+    const text = getTrackLabel(track) + role
       + (speed != null && Number.isFinite(speed) ? ` ${speed.toFixed(speed < 100 ? 1 : 0)} m/s` : '');
     return [{ track, box, text, colour: colours.get(track.trackId) ?? MUTED }];
   });
@@ -45,12 +45,12 @@ export function BoxesOverlay({ src, tracks, frame, sourceSize, colours, violator
           <svg viewBox={`0 0 ${size[0]} ${size[1]}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-label="Detected road users">
             {boxes.map(({ track, box, colour }) => {
               const width = Math.max(2, size[0] / 480) + Number(track.trackId === violatorId);
-              return <g key={`${track.kind}-${track.trackId}`} fill="none">
+              return <g key={`${track.labelAtDetection}-${track.trackId}`} fill="none">
                 <rect x={box[0]} y={box[1]} width={Math.max(0, box[2] - box[0])} height={Math.max(0, box[3] - box[1])} stroke="rgba(0,0,0,0.59)" strokeWidth={width + 2} />
                 <rect x={box[0]} y={box[1]} width={Math.max(0, box[2] - box[0])} height={Math.max(0, box[3] - box[1])} stroke={colour} strokeWidth={width} />
               </g>;
             })}
-            {labelled.map((item, index) => <g key={`${item.track.kind}-${item.track.trackId}`}>
+            {labelled.map((item, index) => <g key={`${item.track.labelAtDetection}-${item.track.trackId}`}>
               <rect {...positions[index]} width={item.text.length * font * 0.6 + 10} height={font + 10} fill="rgba(0,0,0,0.78)" rx={3} />
               <text x={positions[index].x + 5} y={positions[index].y + font + 2} fill={item.colour} fontSize={font}>{item.text}</text>
             </g>)}

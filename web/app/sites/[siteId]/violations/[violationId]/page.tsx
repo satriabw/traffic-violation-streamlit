@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CHAT_ENABLED, get, getOrNull } from '@/lib/api';
 import { eventTime, frameTime, safeUrl, ts } from '@/lib/format';
 import { reviewLabel } from '@/lib/status';
-import { cameraView, colourMap, groundZones, implausible, involved, label, tracksOf } from '@/lib/evidence';
+import { cameraView, colourMap, groundZones, implausible, getInvolvedTracks, getTrackLabel, getTracks } from '@/lib/evidence';
 import type { Doc, FileRow, Source, Violation } from '@/lib/types';
 import { chatHref, workspaceHref } from '@/lib/navigation';
 import { VideoPlayer } from '@/components/video-player';
@@ -106,7 +106,7 @@ function Evidence({ violation, source, configuration, analysisLoading }: {
 }
 
 function RoadUserAnalysis({ violation, source, configuration }: { violation: Violation; source?: Source | null; configuration?: Configuration }) {
-  const tracks = tracksOf(violation.metadata);
+  const tracks = getTracks(violation.metadata, violation.frame_index);
   const fps = source?.metadata?.fps;
   const frame = violation.frame_index;
   const moment = fps && fps > 0 && frame != null ? frame / fps : null;
@@ -116,7 +116,7 @@ function RoadUserAnalysis({ violation, source, configuration }: { violation: Vio
   const camera = configuration?.camera;
   const picture = sourceSize ?? (camera?.width && camera.height ? [camera.width, camera.height] as [number, number] : null);
   const violatorId = violation.metadata?.violator_track_id;
-  const users = involved(tracks, violatorId, violation.involved_track_ids);
+  const users = getInvolvedTracks(tracks, violatorId, violation.involved_track_ids);
   const [selected, setSelected] = useState(() => users.slice(0, 3).map(track => track.trackId));
   const colours = colourMap(selected);
   const fastest = implausible(tracks, colours);
@@ -129,7 +129,7 @@ function RoadUserAnalysis({ violation, source, configuration }: { violation: Vio
       {violation.thumbnail_url && <details className="rounded-xl border p-4"><summary className="cursor-pointer text-sm font-medium">Inspect the key frame</summary><div className="mt-4 max-w-3xl"><BoxesOverlay src={violation.thumbnail_url} tracks={tracks} frame={frame} sourceSize={sourceSize} colours={colours} violatorId={violatorId} involvedIds={violation.involved_track_ids} /></div></details>}
       {fastest != null && <Alert><AlertDescription>The fastest vehicle is estimated at {fastest.toFixed(0)} m/s ({(fastest * 3.6).toFixed(0)} km/h). Check the camera calibration; speeds and positions may be unreliable. Detection timing is unaffected.</AlertDescription></Alert>}
       {colours.size > 0 && <div className="grid gap-6 lg:grid-cols-2"><div className="min-w-0 space-y-3"><h3 className="text-sm font-medium">Road paths (metres, estimated)</h3><GroundPlot tracks={tracks} colours={colours} fps={fps} violationT={moment} zones={groundZones(violation.metadata, configuration)} view={cameraView(violation.metadata, picture)} /></div><div className="min-w-0 space-y-3"><h3 className="text-sm font-medium">Speed over the last 10 seconds (m/s)</h3><SpeedChart tracks={tracks} colours={colours} fps={fps} violationT={moment} /></div></div>}
-      <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Road-user samples</summary><ul className="mt-3 space-y-2 text-xs text-muted-foreground">{users.map(track => <li key={`${track.kind}-${track.trackId}`}>{label(track)} · {track.frameIdxs.length} samples{track.trackId === violatorId && ' · violator'}</li>)}</ul></details>
+      <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Road-user samples</summary><ul className="mt-3 space-y-2 text-xs text-muted-foreground">{users.map(track => <li key={`${track.labelAtDetection}-${track.trackId}`}>{getTrackLabel(track)} · {track.frameIdxs.length} samples{track.trackId === violatorId && ' · violator'}</li>)}</ul></details>
     </div>
   </details>;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { label, SERIES, type Track } from '@/lib/evidence';
+import { getTrackLabel, SERIES, type Track } from '@/lib/evidence';
 
 export function TrackPicker({ tracks, selected, onChange }: {
   tracks: Track[];
@@ -19,7 +19,7 @@ export function TrackPicker({ tracks, selected, onChange }: {
               onChange={event => onChange(event.target.checked
                 ? [...selected, track.trackId].slice(0, SERIES.length)
                 : selected.filter(id => id !== track.trackId))} />
-            {label(track)}
+            {getTrackLabel(track)}
           </label>
         ))}
       </div>

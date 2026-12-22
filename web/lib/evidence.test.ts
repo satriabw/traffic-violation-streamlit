@@ -1,31 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bboxAt, cameraView, colourMap, groundZones, implausible, involved, label,
-  padded, placeLabels, project, sampleAt, speedAt, tracksOf, within, type Track,
+  bboxAt, cameraView, colourMap, groundZones, implausible, getInvolvedTracks, getTrackLabel,
+  padded, placeLabels, project, sampleAt, speedAt, getTracks, within, type Track,
 } from './evidence';
 
 const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 const box = [1, 1, 3, 3];
 const polygon = [[0, 0], [10, 0], [10, 10], [0, 10]];
 const configuration = { regions: { rois: [{ id: 'crossing', points: polygon, edges: { near_kerb: [0, 1] } }] } };
-function track(trackId: number, kind: Track['kind'] = 'pedestrian', hits = 15): Track {
-  return { trackId, kind, frameIdxs: Array.from({ length: 15 }, (_, i) => i),
+function track(trackId: number, labelAtDetection = 'person', hits = 15): Track {
+  return { trackId, labelAtDetection, frameIdxs: Array.from({ length: 15 }, (_, i) => i),
     bboxes: Array.from({ length: hits }, () => [...box]), trajectory: [], speed: [] };
 }
 
 describe('evidence maths', () => {
-  it('maps partial metadata in vehicle then pedestrian order without sharing arrays', () => {
-    expect(tracksOf(null)).toEqual([]);
-    const metadata = { vehicles: [{ track_id: 1, frame_idxs: [0, 30] }], pedestrians: [{ track_id: 2 }] };
-    const tracks = tracksOf(metadata);
-    expect(tracks.map(t => t.kind)).toEqual(['vehicle', 'pedestrian']);
-    expect(label(tracks[0])).toBe('veh #1');
+  it('names each road user by its class on the frame the rule fired, without sharing arrays', () => {
+    expect(getTracks(null, 30)).toEqual([]);
+    const metadata = { road_users: [{ track_id: 1, frame_idxs: [0, 30, 60], class_names: ['bicycle', 'motorbike', 'bicycle'] }, { track_id: 2 }] };
+    const tracks = getTracks(metadata, 30);
+    expect(tracks.map(getTrackLabel)).toEqual(['motorbike #1', 'road user #2']);
     tracks[0].frameIdxs.push(50);
-    expect(metadata.vehicles[0].frame_idxs).toEqual([0, 30]);
+    expect(metadata.road_users[0].frame_idxs).toEqual([0, 30, 60]);
   });
 
   it('finds nearest samples within fifteen frames and handles missing parallel values', () => {
-    const t = { ...track(7, 'vehicle'), frameIdxs: [0, 30], bboxes: [box], speed: [12] };
+    const t = { ...track(7, 'car'), frameIdxs: [0, 30], bboxes: [box], speed: [12] };
     expect(sampleAt(t, 20)).toBe(1);
     expect(sampleAt({ ...t, frameIdxs: [0, 100] }, 20)).toBeNull();
     expect(sampleAt(t, null)).toBeNull();
@@ -35,13 +34,13 @@ describe('evidence maths', () => {
     expect(speedAt(t, 30)).toBeNull();
   });
 
-  it('lists the violator then the road users the rule found, from any list, in the rule\'s order', () => {
-    const cyclist = track(1, 'pedestrian');
-    const tracks = [track(2, 'vehicle'), track(3), track(5, 'vehicle'), cyclist];
-    expect(involved(tracks, 1, [5, 3]).map(t => t.trackId)).toEqual([1, 5, 3]);
-    expect(involved(tracks, 1, [1, 9]).map(t => t.trackId)).toEqual([1]);
-    expect(involved(tracks, 1, undefined)).toEqual([cyclist]);
-    expect(involved(tracks, null, [3]).map(t => t.trackId)).toEqual([3]);
+  it('lists the violator then the road users the rule found, in the rule\'s order', () => {
+    const cyclist = track(1, 'bicycle');
+    const tracks = [track(2, 'car'), track(3), track(5, 'car'), cyclist];
+    expect(getInvolvedTracks(tracks, 1, [5, 3]).map(t => t.trackId)).toEqual([1, 5, 3]);
+    expect(getInvolvedTracks(tracks, 1, [1, 9]).map(t => t.trackId)).toEqual([1]);
+    expect(getInvolvedTracks(tracks, 1, undefined)).toEqual([cyclist]);
+    expect(getInvolvedTracks(tracks, null, [3]).map(t => t.trackId)).toEqual([3]);
   });
 
   it('uses three stable palette slots and reports only selected implausible speeds', () => {

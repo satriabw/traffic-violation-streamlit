@@ -109,6 +109,7 @@ export type Track = {
   ] | null)[];
   speed: (number | null)[];
   frame_idxs: number[];
+  class_names?: string[];
   bboxes: [
     number,
     number,
@@ -119,9 +120,7 @@ export type Track = {
 export type Violation = ViolationSummary & {
   involved_track_ids?: number[];
   metadata?: {
-    vehicles: Track[];
-    pedestrians: Track[];
-    cyclists?: Track[];
+    road_users: Track[];
     violator_track_id?: number | null;
     frames: string[];
     ground_from_pixel?: number[][] | null;

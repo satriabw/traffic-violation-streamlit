@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import { GRID, INK, INK_SOFT, label, padded, within, type GroundZone, type Track } from '@/lib/evidence';
+import { GRID, INK, INK_SOFT, getTrackLabel, padded, within, type GroundZone, type Track } from '@/lib/evidence';
 
 type Point = [number, number];
 export function GroundPlot({ tracks, colours, fps, violationT, zones, view }: {
@@ -60,11 +60,11 @@ export function GroundPlot({ tracks, colours, fps, violationT, zones, view }: {
           {paths.map(({ track, points }) => {
             const end = points[points.length - 1].point;
             const moment = violationT == null || !fps ? null : points.reduce((best, row) => Math.abs(row.t! - violationT) < Math.abs(best.t! - violationT) ? row : best);
-            return <g key={`${track.kind}-${track.trackId}`}>
+            return <g key={`${track.labelAtDetection}-${track.trackId}`}>
               <polyline points={polygon(points.map(row => row.point))} fill="none" stroke={colours.get(track.trackId)} strokeWidth={2} />
-              {points.map((row, index) => <circle key={index} cx={x(row.point[0])} cy={y(row.point[1])} r={5} fill="transparent"><title>{`${label(track)} · ${row.t?.toFixed(2) ?? '—'} s · ${row.speed?.toFixed(2) ?? '—'} m/s · (${row.point.map(n => n.toFixed(1)).join(', ')}) m`}</title></circle>)}
-              <text x={x(end[0]) + 8} y={y(end[1]) - 6} fontSize={11} fill={INK}>{label(track)}</text>
-              {moment && <path d={`M${x(moment.point[0])},${y(moment.point[1]) - 8}l8,8 -8,8 -8,-8Z`} fill={colours.get(track.trackId)} stroke="white" strokeWidth={2}><title>{`${label(track)} at ${moment.t?.toFixed(2)} s`}</title></path>}
+              {points.map((row, index) => <circle key={index} cx={x(row.point[0])} cy={y(row.point[1])} r={5} fill="transparent"><title>{`${getTrackLabel(track)} · ${row.t?.toFixed(2) ?? '—'} s · ${row.speed?.toFixed(2) ?? '—'} m/s · (${row.point.map(n => n.toFixed(1)).join(', ')}) m`}</title></circle>)}
+              <text x={x(end[0]) + 8} y={y(end[1]) - 6} fontSize={11} fill={INK}>{getTrackLabel(track)}</text>
+              {moment && <path d={`M${x(moment.point[0])},${y(moment.point[1]) - 8}l8,8 -8,8 -8,-8Z`} fill={colours.get(track.trackId)} stroke="white" strokeWidth={2}><title>{`${getTrackLabel(track)} at ${moment.t?.toFixed(2)} s`}</title></path>}
             </g>;
           })}
         </g>
