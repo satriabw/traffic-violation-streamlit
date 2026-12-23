@@ -89,7 +89,7 @@ export function formatFrameTime(frame?: number | null, fps?: number | null): str
   return `frame ${frame}${fps && fps > 0 ? ` · ${formatClock(frame / fps)}` : ''}`;
 }
 
-function describeTiming(source?: Source | null) {
+function getTiming(source?: Source | null) {
   const fps = source?.kind === 'video' ? source.metadata?.fps : null;
   return fps && fps > 0 ? {
     fps,
@@ -98,7 +98,7 @@ function describeTiming(source?: Source | null) {
 }
 
 export function formatEventTime(source: Source | null | undefined, frame: number | null | undefined, detectedAt?: string | null): string {
-  const t = describeTiming(source);
+  const t = getTiming(source);
   if (t && frame != null) {
     const offset = frame / t.fps;
     return Number.isFinite(t.start) ? formatDateTime(new Date(t.start + offset * 1000).toISOString()) : `${formatClock(offset)} into the video`;
@@ -110,7 +110,7 @@ export function formatRunSpan(source: Source | null | undefined, run: Pick<Run, 
   if (run.frame_start == null) {
     return 'whole video';
   }
-  const t = describeTiming(source);
+  const t = getTiming(source);
   if (!t || run.frame_end == null) {
     return `frames ${run.frame_start}–${run.frame_end ?? '—'}`;
   }
