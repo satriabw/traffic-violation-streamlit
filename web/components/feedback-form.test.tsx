@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { ReviewRubricForm, VerdictForm, rubricScore, runIdOf } from './feedback-form';
+import { ReviewRubricForm, VerdictForm, computeRubricScore, getRunId } from './feedback-form';
 
 const LISTING = { chosen: 'claude-sonnet-5-5', chosen_at: null, models: [{ id: 'claude-sonnet-5-5', display: 'Claude · Sonnet', provider: 'claude', usable: true, reason: null }] };
 const RUBRIC = {
@@ -54,13 +54,13 @@ describe('expert feedback', () => {
   });
 
   it('scores the yes answers so far less one for each deduction', () => {
-    expect(rubricScore(RUBRIC)).toBe(5);
-    expect(rubricScore({ ...RUBRIC, unsure_visible: false, confusing_wording: true })).toBe(5);
-    expect(rubricScore({ violation_correct: true, explanation_correct: false })).toBe(1);
+    expect(computeRubricScore(RUBRIC)).toBe(5);
+    expect(computeRubricScore({ ...RUBRIC, unsure_visible: false, confusing_wording: true })).toBe(5);
+    expect(computeRubricScore({ violation_correct: true, explanation_correct: false })).toBe(1);
   });
 
   it('finds the run an answer came from on its manifest', () => {
-    expect(runIdOf([{ type: 'status' }, { type: 'manifest', data: { run_id: 'abc' } }])).toBe('abc');
-    expect(runIdOf([{ type: 'status' }])).toBeNull();
+    expect(getRunId([{ type: 'status' }, { type: 'manifest', data: { run_id: 'abc' } }])).toBe('abc');
+    expect(getRunId([{ type: 'status' }])).toBeNull();
   });
 });

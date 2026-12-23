@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarise } from './overview';
+import { buildSummary } from './overview';
 import type { Run, Site, ViolationSummary } from './types';
 
 const sites: Site[] = [
@@ -13,7 +13,7 @@ const violation = (status: string, detected_at: string): ViolationSummary => ({
 
 describe('summarise', () => {
   it('counts violations apart from observations, UTC days, and every site independently of duplicate names', () => {
-    const result = summarise(sites, [
+    const result = buildSummary(sites, [
       violation('detected', '2026-11-01T18:00:00Z'),
       violation('explained', '2026-11-01T20:00:00Z'),
       violation('pending', '2026-11-01T16:00:00Z'),
@@ -30,7 +30,7 @@ describe('summarise', () => {
   });
 
   it('fills zero days between first and last detection', () => {
-    expect(summarise(sites, [
+    expect(buildSummary(sites, [
       violation('detected', '2026-10-31T18:00:00Z'),
       violation('failed', '2026-11-02T18:00:00Z'),
     ], []).perDay).toEqual([
@@ -41,7 +41,7 @@ describe('summarise', () => {
   });
 
   it('keeps empty sites with zero counts and no invented days', () => {
-    const result = summarise(sites, [], []);
+    const result = buildSummary(sites, [], []);
     expect(result.perDay).toEqual([]);
     expect(result.bySite.map(row => row.count)).toEqual([0, 0]);
     expect(result.tiles.violations).toBe(0);

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SESSION_COOKIE, validSession } from '@/lib/auth';
+import { SESSION_COOKIE, isValidSession } from '@/lib/auth';
 import { POST } from './route';
 import { POST as logout } from '../logout/route';
 
@@ -13,7 +13,7 @@ describe('login and logout', () => {
   it('sets an HttpOnly session cookie and never returns credentials', async () => {
     const response = await POST(request({ username: 'operator', password: 'pä:ss' }));
     expect(response.status).toBe(200);
-    expect(validSession(response.cookies.get(SESSION_COOKIE)?.value)).toBe(true);
+    expect(isValidSession(response.cookies.get(SESSION_COOKIE)?.value)).toBe(true);
     const cookie = response.headers.get('set-cookie');
     expect(cookie).toContain('HttpOnly'); expect(cookie).toContain('SameSite=lax');
     expect(cookie).toContain('Max-Age=28800');

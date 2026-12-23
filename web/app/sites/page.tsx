@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
-import { ts } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import type { FileRow, Page, Site, Source } from '@/lib/types';
 import { Empty, ErrorAlert } from '@/components/notice';
 import { StatusBadge } from '@/components/status-badge';
@@ -94,7 +94,7 @@ export default function SitesPage() {
 
                       </TableCell>
                       <TableCell><SourceSummary source={site.source} /></TableCell>
-                      <TableCell className="whitespace-nowrap">{ts(site.created_at, false)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDateTime(site.created_at, false)}</TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-2">
                           <Button size="sm" variant="outline" render={<Link href={`${path}?tab=view`} />}>View</Button>

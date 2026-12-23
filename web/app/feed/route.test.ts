@@ -2,9 +2,9 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
-vi.mock('@/lib/feed', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/feed')>(), reachable: vi.fn(async (url: URL) => url) }));
+vi.mock('@/lib/feed', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/feed')>(), resolveFeedHost: vi.fn(async (url: URL) => url) }));
 import { spawn } from 'node:child_process';
-import { reachable } from '@/lib/feed';
+import { resolveFeedHost } from '@/lib/feed';
 import { GET } from './route';
 
 const site = '12345678-1234-1234-1234-123456789abc';
@@ -61,7 +61,7 @@ describe('feed route', () => {
   });
   it('reserves slots during pending DNS lookups', async () => {
     let resolve!: (url: URL) => void;
-    vi.mocked(reachable).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    vi.mocked(resolveFeedHost).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const pending = GET(request());
     await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
     const others = await Promise.all(Array.from({ length: 4 }, () => GET(request())));

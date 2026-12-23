@@ -7,8 +7,8 @@ import { ArrowUpRight } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { get, getOrNull } from '@/lib/api';
-import { eventTime, runSpan, safeUrl } from '@/lib/format';
-import { reviewLabel } from '@/lib/status';
+import { formatEventTime, formatRunSpan, getSafeUrl } from '@/lib/format';
+import { getReviewLabel } from '@/lib/status';
 import type { Page, Run, Source, ViolationSummary } from '@/lib/types';
 import { Empty, ErrorAlert } from '@/components/notice';
 import { StatusBadge } from '@/components/status-badge';
@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 const PER_PAGE = 12;
 
 function Thumbnail({ item }: { item: ViolationSummary }) {
-  const url = safeUrl(item.thumbnail_url);
+  const url = getSafeUrl(item.thumbnail_url);
   const [failed, setFailed] = useState(false);
 
   if (failed) {
@@ -61,22 +61,22 @@ export function ViolationsQueue({ siteId, runId, showHeader = true }: { siteId: 
       queryFn: () => getOrNull<Source>(`${path}/sources/${encodeURIComponent(sourceId)}`),
     })),
   });
-  const sourceOf = (id?: string | null) => sources[sourceIds.indexOf(id ?? '')]?.data;
+  const getSource = (id?: string | null) => sources[sourceIds.indexOf(id ?? '')]?.data;
   const counts = violations.data?.items.reduce<Record<string, number>>((result, item) => {
     result[item.explanation_status] = (result[item.explanation_status] ?? 0) + 1;
     return result;
   }, {}) ?? {};
   const selectedRun = runs.data?.items.find(run => run.id === runId);
-  const runLabel = (run: Run) => `${runSpan(sourceOf(run.source_id), run)} · ${run.status}`;
+  const formatRunLabel = (run: Run) => `${formatRunSpan(getSource(run.source_id), run)} · ${run.status}`;
 
   function changeRun(value: string | null) {
-    const next = new URLSearchParams(search);
+    const nextSearch = new URLSearchParams(search);
     if (value) {
-      next.set('run', value);
+      nextSearch.set('run', value);
     } else {
-      next.delete('run');
+      nextSearch.delete('run');
     }
-    const query = next.toString();
+    const query = nextSearch.toString();
     router.push(`${pathname}${query ? `?${query}` : ''}`, { scroll: false });
   }
 
@@ -90,12 +90,12 @@ export function ViolationsQueue({ siteId, runId, showHeader = true }: { siteId: 
         <label id="run-label" className="text-sm font-medium">Run</label>
         <Select value={runId ?? ''} onValueChange={changeRun}>
           <SelectTrigger aria-labelledby="run-label" className="w-full sm:max-w-xl">
-            <SelectValue>{selectedRun ? runLabel(selectedRun) : runId ? `Run ${runId}` : 'All runs'}</SelectValue>
+            <SelectValue>{selectedRun ? formatRunLabel(selectedRun) : runId ? `Run ${runId}` : 'All runs'}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="">All runs</SelectItem>
             {runId && !selectedRun && <SelectItem value={runId}>Run {runId}</SelectItem>}
-            {runs.data?.items.map(run => <SelectItem key={run.id} value={run.id}>{runLabel(run)}</SelectItem>)}
+            {runs.data?.items.map(run => <SelectItem key={run.id} value={run.id}>{formatRunLabel(run)}</SelectItem>)}
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">One run per window of footage, newest first.</p>
@@ -109,7 +109,7 @@ export function ViolationsQueue({ siteId, runId, showHeader = true }: { siteId: 
       {violations.data && (violations.data.items.length ? (
         <>
           <div className="flex flex-wrap gap-2" aria-label="Review counts on this page">
-            {Object.entries(counts).map(([status, count]) => <StatusBadge key={status} value={status} label={`${reviewLabel(status)} ${count}`} />)}
+            {Object.entries(counts).map(([status, count]) => <StatusBadge key={status} value={status} label={`${getReviewLabel(status)} ${count}`} />)}
           </div>
           <p className="text-sm text-muted-foreground">Showing {violations.data.offset + 1}–{violations.data.offset + violations.data.items.length} of {violations.data.total}</p>
           <div className="grid gap-4 md:grid-cols-3">
@@ -118,11 +118,11 @@ export function ViolationsQueue({ siteId, runId, showHeader = true }: { siteId: 
                 <Thumbnail key={`${item.id}:${item.thumbnail_url}`} item={item} />
                 <h2 className="text-sm font-medium">{item.type.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase())}</h2>
                 <div className="flex flex-wrap gap-2">
-                  <StatusBadge value={item.explanation_status} label={reviewLabel(item.explanation_status)} />
+                  <StatusBadge value={item.explanation_status} label={getReviewLabel(item.explanation_status)} />
                   <StatusBadge value={item.evidence_status} />
                   {item.real_violation != null && <StatusBadge value={item.real_violation ? 'real' : 'not_real'} label={item.real_violation ? 'Real violation' : 'Not a violation'} />}
                 </div>
-                <p className="text-sm text-muted-foreground">{eventTime(sourceOf(item.source_id), item.frame_index, item.detected_at)}</p>
+                <p className="text-sm text-muted-foreground">{formatEventTime(getSource(item.source_id), item.frame_index, item.detected_at)}</p>
                 <Button variant="outline" className="mt-auto w-full justify-between" render={<Link href={`${path}/violations/${encodeURIComponent(item.id)}`} />}>Review violation<ArrowUpRight className="size-4" /></Button>
               </article>
             ))}

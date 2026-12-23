@@ -1,4 +1,4 @@
-import { safeUrl } from './format';
+import { getSafeUrl } from './format';
 import type { FileRow, FileType, Page, Site, StreamEvent } from './types';
 export const CHAT_ENABLED = ['1', 'true', 'yes'].includes((process.env.NEXT_PUBLIC_CHAT_ENABLED ?? '').toLowerCase());
 const UNREACHABLE = 'Could not reach the API. Is the stack up? `docker compose up api` in the traffic-violation repo.';
@@ -21,14 +21,14 @@ async function checkedFetch(input: RequestInfo | URL, init?: RequestInit) {
   }
 }
 
-async function detailOf(res: Response): Promise<string> {
-  const text = await res.text();
+async function readErrorDetail(response: Response): Promise<string> {
+  const text = await response.text();
   let body;
   try {
     body = JSON.parse(text);
   }
   catch {
-    return res.status >= 500 ? UNREACHABLE : text.slice(0, 400) || res.statusText;
+    return response.status >= 500 ? UNREACHABLE : text.slice(0, 400) || response.statusText;
   }
   const detail = body?.detail ?? body;
   if (typeof detail === 'string') {
@@ -47,13 +47,13 @@ async function detailOf(res: Response): Promise<string> {
   return JSON.stringify(detail);
 }
 
-async function ensureOk(res: Response) {
-  if (!res.ok) {
-    throw new ApiError(res.status, await detailOf(res));
+async function requireOk(response: Response) {
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorDetail(response));
   }
 }
 
-function apiPath(path: string) {
+function buildApiPath(path: string) {
   if (!path.startsWith('/') || path.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(path)) {
     throw new ApiError(400, 'Invalid API path');
   }
@@ -61,24 +61,24 @@ function apiPath(path: string) {
 }
 
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await checkedFetch(apiPath(path), {
+  const response = await checkedFetch(buildApiPath(path), {
     method,
     headers: body === undefined ? undefined : {
       'Content-Type': 'application/json'
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  await ensureOk(res);
-  if (res.status === 204) {
+  await requireOk(response);
+  if (response.status === 204) {
     return undefined as T;
   }
-  const text = await res.text();
+  const text = await response.text();
   return text ? JSON.parse(text) as T : undefined as T;
 }
 
 export const get = <T>(path: string) => request<T>('GET', path);
 export const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body);
-export const del = (path: string) => request<void>('DELETE', path);
+export const deleteResource = (path: string) => request<void>('DELETE', path);
 export async function getOrNull<T>(path: string, when: (e: ApiError) => boolean = e => e.status === 404): Promise<T | null> {
   try {
     return await get<T>(path);
@@ -91,7 +91,7 @@ export async function getOrNull<T>(path: string, when: (e: ApiError) => boolean 
   }
 }
 
-export async function allSites(): Promise<Site[]> {
+export async function listAllSites(): Promise<Site[]> {
   const items: Site[] = [];
   let offset = 0;
   for (;;) {
@@ -104,7 +104,7 @@ export async function allSites(): Promise<Site[]> {
   }
 }
 
-export function signedHeaders(url: string): Set<string> {
+export function getSignedHeaders(url: string): Set<string> {
   return new Set((new URL(url, 'http://console.local').searchParams.get('X-Amz-SignedHeaders') ?? '').toLowerCase().split(';').filter(Boolean));
 }
 
@@ -115,16 +115,16 @@ export async function upload(file: File, type: FileType): Promise<FileRow> {
     size_bytes: file.size,
     content_type: file.type || null
   });
-  const url = safeUrl(row.upload_url);
+  const url = getSafeUrl(row.upload_url);
   if (!url) {
     throw new ApiError(400, 'The API returned an invalid upload URL.');
   }
-  let res: Response;
-  if (signedHeaders(url).has('content-type')) {
+  let response: Response;
+  if (getSignedHeaders(url).has('content-type')) {
     if (!file.type) {
       throw new ApiError(400, 'This upload requires a file content type.');
     }
-    res = await checkedFetch(url, {
+    response = await checkedFetch(url, {
       method: 'PUT',
       body: file,
       headers: {
@@ -135,15 +135,15 @@ export async function upload(file: File, type: FileType): Promise<FileRow> {
   }
   else {
     const absolute = new URL(url, globalThis.location?.origin ?? 'http://localhost');
-    const req = new Request(absolute, {
+    const request = new Request(absolute, {
       method: 'PUT',
       body: file,
       credentials: 'same-origin'
     });
-    req.headers.delete('Content-Type');
-    res = await checkedFetch(req);
+    request.headers.delete('Content-Type');
+    response = await checkedFetch(request);
   }
-  await ensureOk(res);
+  await requireOk(response);
   return post<FileRow>(`/files/${encodeURIComponent(row.id)}/complete`);
 }
 
@@ -184,17 +184,17 @@ export function parseSse(text: string): {
 }
 
 export async function streamEvents(path: string, onEvent: (e: StreamEvent) => void, signal?: AbortSignal): Promise<void> {
-  const res = await checkedFetch(apiPath(path), {
+  const response = await checkedFetch(buildApiPath(path), {
     headers: {
       Accept: 'text/event-stream'
     },
     signal
   });
-  await ensureOk(res);
-  if (!res.body) {
+  await requireOk(response);
+  if (!response.body) {
     return;
   }
-  const reader = res.body.getReader();
+  const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let rest = '';
   try {

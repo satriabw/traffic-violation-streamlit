@@ -4,7 +4,7 @@ import { Loading } from '@/components/loading';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getOrNull, post } from '@/lib/api';
-import { ts } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import type { Doc, FileRow, Source } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { UploadForm } from '@/components/upload-form';
@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-const starter = {
+const exampleConfiguration = {
   version: 1,
   camera: { width: 1280, height: 720 },
   violations: ['pdx_violation'],
@@ -27,10 +27,10 @@ const starter = {
     rois: [{ id: 'crosswalk_1', points: [[100, 430], [700, 430], [700, 520], [100, 520]] }],
   },
 };
-const starterBody = JSON.stringify(starter, null, 2);
+const exampleConfigurationJson = JSON.stringify(exampleConfiguration, null, 2);
 
-function downloadStarter() {
-  const url = URL.createObjectURL(new Blob([starterBody], { type: 'application/json' }));
+function downloadExampleConfiguration() {
+  const url = URL.createObjectURL(new Blob([exampleConfigurationJson], { type: 'application/json' }));
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = 'config.json';
@@ -43,7 +43,7 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
   const client = useQueryClient();
   const path = `/sites/${encodeURIComponent(siteId)}`;
   const [streamUrl, setStreamUrl] = useState('');
-  const [known, setKnown] = useState(false);
+  const [isRecordingTimeKnown, setIsRecordingTimeKnown] = useState(false);
   const [day, setDay] = useState('');
   const [clock, setClock] = useState('00:00');
   const source = useQuery({ queryKey: ['sources', siteId], queryFn: () => getOrNull<Source>(`${path}/sources`) });
@@ -61,7 +61,7 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
   });
   const videoAttach = useMutation({
     mutationFn: (row: FileRow) => {
-      const recorded = known ? new Date(`${day}T${clock}`) : null;
+      const recorded = isRecordingTimeKnown ? new Date(`${day}T${clock}`) : null;
       if (recorded && !Number.isFinite(recorded.getTime())) {
         throw new Error('Choose a recording date and start time.');
       }
@@ -75,15 +75,15 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
   });
   const active = source.data;
   const metadata = active?.metadata;
-  const estimated = !metadata?.total_frames && !!metadata?.fps && metadata.duration_seconds != null;
-  const frames = metadata?.total_frames ?? (estimated ? Math.round(metadata!.fps! * metadata!.duration_seconds!) : null);
-  const stream = active?.kind === 'stream';
-  const ready = !!active && (stream || !!metadata?.fps);
+  const isFrameCountEstimated = !metadata?.total_frames && !!metadata?.fps && metadata.duration_seconds != null;
+  const frameCount = metadata?.total_frames ?? (isFrameCountEstimated ? Math.round(metadata!.fps! * metadata!.duration_seconds!) : null);
+  const isStream = active?.kind === 'stream';
+  const isReady = !!active && (isStream || !!metadata?.fps);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-        <div className="flex items-center gap-3">{ready ? <Check className="size-4 text-emerald-600" /> : <Circle className="size-4 text-muted-foreground" />}<div><p className="text-sm font-medium">{ready ? 'Ready for detection' : 'Start with a video or live feed'}</p><p className="mt-1 text-xs text-muted-foreground">{ready ? 'Detection also needs a scene configuration below. Calibration is optional.' : 'Detection also needs a scene configuration. Calibration is optional.'}</p></div></div>
-        <Button size="sm" disabled={!ready} onClick={onDetection}>Go to detection<ArrowRight className="size-3.5" /></Button>
+        <div className="flex items-center gap-3">{isReady ? <Check className="size-4 text-emerald-600" /> : <Circle className="size-4 text-muted-foreground" />}<div><p className="text-sm font-medium">{isReady ? 'Ready for detection' : 'Start with a video or live feed'}</p><p className="mt-1 text-xs text-muted-foreground">{isReady ? 'Detection also needs a scene configuration below. Calibration is optional.' : 'Detection also needs a scene configuration. Calibration is optional.'}</p></div></div>
+        <Button size="sm" disabled={!isReady} onClick={onDetection}>Go to detection<ArrowRight className="size-3.5" /></Button>
       </div>
       {configuration.isError && <ErrorAlert error={configuration.error} />}{calibration.isError && <ErrorAlert error={calibration.error} />}
       <Tabs defaultValue="source" className="gap-5">
@@ -108,9 +108,9 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
           </TabsList>
           <TabsContent value="video" className="space-y-4 pt-3">
             <p className="text-sm text-muted-foreground">Upload a recording. We’ll check that it can be read.</p>
-            <label className="flex items-center gap-2"><Checkbox checked={known} onCheckedChange={setKnown} />Add a recording start time</label>
-            {known && <p className="text-xs text-muted-foreground">Optional. Uses clock times instead of time elapsed in the video.</p>}
-            {known && (
+            <label className="flex items-center gap-2"><Checkbox checked={isRecordingTimeKnown} onCheckedChange={setIsRecordingTimeKnown} />Add a recording start time</label>
+            {isRecordingTimeKnown && <p className="text-xs text-muted-foreground">Optional. Uses clock times instead of time elapsed in the video.</p>}
+            {isRecordingTimeKnown && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2"><Label htmlFor={`${id}-date`}>Recording date</Label><Input id={`${id}-date`} type="date" value={day} onChange={(event) => setDay(event.target.value)} /></div>
                 <div className="space-y-2"><Label htmlFor={`${id}-time`}>Start time (local)</Label><Input id={`${id}-time`} type="time" step={60} value={clock} onChange={(event) => setClock(event.target.value)} /></div>
@@ -143,9 +143,9 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
             <div className="space-y-2 border-t pt-4"><h3 className="text-sm font-medium">When you change sources</h3><p className="text-sm leading-relaxed text-muted-foreground">The new source is used for the next detection session. Sessions already running keep their original source.</p></div>
         {active && (
           <details className="rounded-lg bg-muted/50 p-3 text-sm"><summary className="cursor-pointer font-medium">Current source · {active.kind === 'stream' ? 'Live feed' : 'Video'} v{active.version}</summary><div className="mt-3 space-y-2 text-muted-foreground">
-            <p>Frames: {estimated ? '≈ ' : ''}{frames ?? '—'} · FPS: {metadata?.fps ?? '—'}</p>
+            <p>Frames: {isFrameCountEstimated ? '≈ ' : ''}{frameCount ?? '—'} · FPS: {metadata?.fps ?? '—'}</p>
             {metadata?.resolution && <p>{metadata.resolution.width}×{metadata.resolution.height}{metadata.duration_seconds != null && ` · ${metadata.duration_seconds.toFixed(2)}s`}</p>}
-            {active.kind === 'video' && <p>{active.recorded_at ? `Recording started ${ts(active.recorded_at)}` : 'No recording start time. Violation times are relative to the video.'}</p>}
+            {active.kind === 'video' && <p>{active.recorded_at ? `Recording started ${formatDateTime(active.recorded_at)}` : 'No recording start time. Violation times are relative to the video.'}</p>}
             <p className="break-all text-xs">Source {active.id}{active.stream_url && ` · ${active.stream_url}`}</p>
           </div></details>
         )}
@@ -155,7 +155,7 @@ export function SetupTab({ siteId, onDetection }: { siteId: string; onDetection:
         </TabsContent>
         <TabsContent value="configuration">
       <DocumentCard expanded siteId={siteId} resource="configurations" title="Scene configuration" blurb="Choose the road areas and rules to check. Add a configuration file with your lanes, crossing areas and traffic lights.">
-        <details className="border-t pt-4 text-sm"><summary className="cursor-pointer text-muted-foreground">Need a starting point?</summary><div className="mt-4 space-y-3"><p className="leading-relaxed text-muted-foreground">Download the example and adjust the areas to your camera. Set the camera size to your video&rsquo;s width and height. Use format version 1 and at least three points for each area.</p><Button variant="outline" size="sm" onClick={downloadStarter}>Download config.json</Button><details><summary className="cursor-pointer text-muted-foreground">Preview example</summary><pre className="mt-3 overflow-auto rounded-lg bg-muted p-4 text-xs"><code>{starterBody}</code></pre></details></div></details>
+        <details className="border-t pt-4 text-sm"><summary className="cursor-pointer text-muted-foreground">Need a starting point?</summary><div className="mt-4 space-y-3"><p className="leading-relaxed text-muted-foreground">Download the example and adjust the areas to your camera. Set the camera size to your video&rsquo;s width and height. Use format version 1 and at least three points for each area.</p><Button variant="outline" size="sm" onClick={downloadExampleConfiguration}>Download config.json</Button><details><summary className="cursor-pointer text-muted-foreground">Preview example</summary><pre className="mt-3 overflow-auto rounded-lg bg-muted p-4 text-xs"><code>{exampleConfigurationJson}</code></pre></details></div></details>
       </DocumentCard>
         </TabsContent>
         <TabsContent value="calibration"><DocumentCard expanded siteId={siteId} resource="calibrations" title="Camera calibration" blurb="Convert positions in the image into distances on the road. Add a calibration file to estimate vehicle paths and speeds." /></TabsContent>

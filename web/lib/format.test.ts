@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { unescapeText, safeUrl, frameTime, eventTime, runSpan, bytesHuman, ts } from './format';
-import { reviewLabel } from './status';
+import { unescapeText, getSafeUrl, formatFrameTime, formatEventTime, formatRunSpan, formatBytes, formatDateTime } from './format';
+import { getReviewLabel } from './status';
 
 it('repairs nested unicode escapes and preserves lone surrogates', () => {
   expect(unescapeText({
@@ -23,20 +23,20 @@ it.each([
   'relative',
   'https:evil.com',
 ])('rejects unsafe URL %s', url => {
-  expect(safeUrl(url)).toBeUndefined();
+  expect(getSafeUrl(url)).toBeUndefined();
 });
-it.each(['/api/v1/storage/a.mp4', 'https://r2.example/a?b=c', 'http://localhost/a'])('allows URL %s', url => expect(safeUrl(url)).toBe(url));
+it.each(['/api/v1/storage/a.mp4', 'https://r2.example/a?b=c', 'http://localhost/a'])('allows URL %s', url => expect(getSafeUrl(url)).toBe(url));
 it('formats frame and unavailable values', () => {
-  expect(frameTime(90, 30)).toBe('frame 90 · 0:03');
-  expect(frameTime(90, null)).toBe('frame 90');
-  expect(bytesHuman(null)).toBe('—');
-  expect(bytesHuman(1024)).toBe('1.0 KB');
-  expect(ts('bad')).toBe('bad');
-  expect(eventTime(null, null, null)).toBe('—');
-  expect(runSpan(null, {
+  expect(formatFrameTime(90, 30)).toBe('frame 90 · 0:03');
+  expect(formatFrameTime(90, null)).toBe('frame 90');
+  expect(formatBytes(null)).toBe('—');
+  expect(formatBytes(1024)).toBe('1.0 KB');
+  expect(formatDateTime('bad')).toBe('bad');
+  expect(formatEventTime(null, null, null)).toBe('—');
+  expect(formatRunSpan(null, {
     frame_start: null
   })).toBe('whole video');
 });
 it('uses none for an empty review status', () => {
-  expect(reviewLabel('')).toBe('none');
+  expect(getReviewLabel('')).toBe('none');
 });

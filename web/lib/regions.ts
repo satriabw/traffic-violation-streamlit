@@ -10,11 +10,11 @@ export type SceneDocument = {
 };
 
 // A rule's own zones live under rules.<rule>, apart from the shared regions.
-export function regionsOf(document: SceneDocument | null | undefined, layer: Layer): Region[] {
+export function listRegions(document: SceneDocument | null | undefined, layer: Layer): Region[] {
   return [document?.regions, ...Object.values(document?.rules ?? {})].flatMap(block => block?.[layer] ?? []);
 }
 
-export function drawnSize(document: SceneDocument | null | undefined, source: Source | null | undefined): [number, number] | null {
+export function getDrawnSize(document: SceneDocument | null | undefined, source: Source | null | undefined): [number, number] | null {
   const camera = document?.camera;
   const resolution = source?.metadata?.resolution;
   for (const size of [camera, resolution]) {

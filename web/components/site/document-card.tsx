@@ -4,7 +4,7 @@ import { Loading } from '@/components/loading';
 import { useId, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, getOrNull, post } from '@/lib/api';
-import { bytesHuman, safeUrl, ts } from '@/lib/format';
+import { formatBytes, getSafeUrl, formatDateTime } from '@/lib/format';
 import type { Doc, FileRow } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { UploadForm } from '@/components/upload-form';
@@ -44,7 +44,7 @@ export function DocumentCard({ siteId, resource, title, blurb, children, expande
       await client.invalidateQueries({ queryKey: ['violations', siteId] });
     },
   });
-  const download = safeUrl(file.data?.download_url);
+  const download = getSafeUrl(file.data?.download_url);
 
   const Icon = resource === 'calibrations' ? Focus : SlidersHorizontal;
   return <details open={expanded || undefined} className="group rounded-xl border bg-background">
@@ -59,7 +59,7 @@ export function DocumentCard({ siteId, resource, title, blurb, children, expande
       {active.isPending && <Loading variant="panel" label="Loading active version…" />}
       {active.isError && <ErrorAlert error={active.error} />}
       {active.data && <div className="space-y-3 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3"><div><p className="font-medium">{file.data?.name || `Version ${active.data.version}`}</p><p className="mt-1 text-xs text-muted-foreground">v{active.data.version} · {ts(active.data.created_at, false)}{file.data && ` · ${bytesHuman(file.data.size_bytes)}`}</p></div>{download && <Button size="sm" variant="outline" render={<a href={download} download />}><Download className="size-3.5" />Download</Button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3"><div><p className="font-medium">{file.data?.name || `Version ${active.data.version}`}</p><p className="mt-1 text-xs text-muted-foreground">v{active.data.version} · {formatDateTime(active.data.created_at, false)}{file.data && ` · ${formatBytes(file.data.size_bytes)}`}</p></div>{download && <Button size="sm" variant="outline" render={<a href={download} download />}><Download className="size-3.5" />Download</Button>}</div>
         {file.isError && <ErrorAlert error={file.error} />}
       </div>}
       <UploadForm compact types={[resource === 'calibrations' ? 'calibration' : 'configuration']} accept={resource === 'calibrations' ? '.yml,.yaml,.xml,.json' : '.json'} onUploaded={row => attach.mutate(row)} />

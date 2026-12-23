@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { ApiError, request, getOrNull, signedHeaders, upload, parseSse, streamEvents, allSites } from './api';
+import { ApiError, request, getOrNull, getSignedHeaders, upload, parseSse, streamEvents, listAllSites } from './api';
 const unreachable = 'Could not reach the API. Is the stack up? `docker compose up api` in the traffic-violation repo.';
 afterEach(() => vi.unstubAllGlobals());
 const mock = (...responses: Response[]) => {
@@ -63,8 +63,8 @@ it('wraps fetch TypeError but preserves abort', async () => {
 });
 
 it('reads signed header names', () => {
-  expect(signedHeaders('https://r2/x?X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost')).toEqual(new Set(['content-length', 'content-type', 'host']));
-  expect(signedHeaders('https://r2/x')).toEqual(new Set());
+  expect(getSignedHeaders('https://r2/x?X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost')).toEqual(new Set(['content-length', 'content-type', 'host']));
+  expect(getSignedHeaders('https://r2/x')).toEqual(new Set());
 });
 
 it('uploads signed MIME using the original File', async () => {
@@ -182,7 +182,7 @@ it('checks stream errors before reading and paginates sites', async () => {
   })).rejects.toMatchObject({
     status: 500
   });
-  expect(await allSites()).toEqual([{
+  expect(await listAllSites()).toEqual([{
     id: '1'
   }, {
     id: '2'

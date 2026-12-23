@@ -52,27 +52,27 @@ export function getTracks(metadata: Metadata | null | undefined, detectionFrame:
   }]);
 }
 
-export function sampleAt(track: Track, frame: number | null | undefined): number | null {
+export function findNearestIndex(track: Track, frame: number | null | undefined): number | null {
   if (frame == null || !Number.isFinite(frame)) return null;
-  let best: number | null = null;
-  let gap = Infinity;
+  let nearestIndex: number | null = null;
+  let nearestDistance = Infinity;
   track.frameIdxs.forEach((value, index) => {
     const distance = Math.abs(value - frame);
-    if (distance < gap) {
-      best = index;
-      gap = distance;
+    if (distance < nearestDistance) {
+      nearestIndex = index;
+      nearestDistance = distance;
     }
   });
-  return gap <= 15 ? best : null;
+  return nearestDistance <= 15 ? nearestIndex : null;
 }
 
-export function bboxAt(track: Track, frame: number | null | undefined): number[] | null {
-  const index = sampleAt(track, frame);
+export function getBoxAt(track: Track, frame: number | null | undefined): number[] | null {
+  const index = findNearestIndex(track, frame);
   return index == null ? null : track.bboxes[index] ?? null;
 }
 
-export function speedAt(track: Track, frame: number | null | undefined): number | null {
-  const index = sampleAt(track, frame);
+export function getSpeedAt(track: Track, frame: number | null | undefined): number | null {
+  const index = findNearestIndex(track, frame);
   return index == null ? null : track.speed[index] ?? null;
 }
 
@@ -86,7 +86,7 @@ export function getInvolvedTracks(
   return ids.flatMap(id => tracks.find(t => t.trackId === id) ?? []);
 }
 
-export function colourMap(ids: Iterable<number>): Map<number, string> {
+export function assignColours(ids: Iterable<number>): Map<number, string> {
   const colours = new Map<number, string>();
   for (const id of ids) {
     if (colours.has(id)) continue;
@@ -96,7 +96,7 @@ export function colourMap(ids: Iterable<number>): Map<number, string> {
   return colours;
 }
 
-export function implausible(tracks: Track[], colours: Map<number, string>): number | null {
+export function findFastestImplausibleSpeed(tracks: Track[], colours: Map<number, string>): number | null {
   let fastest = 0;
   for (const track of tracks) {
     if (!colours.has(track.trackId)) continue;
@@ -107,26 +107,26 @@ export function implausible(tracks: Track[], colours: Map<number, string>): numb
   return fastest > IMPLAUSIBLE_SPEED_MS ? fastest : null;
 }
 
-export function project(h: number[][], point: number[]): Point | null {
-  if (h.length !== 3 || h.some(row => row.length !== 3 || !row.every(Number.isFinite))
+export function projectToGround(groundFromPixel: number[][], point: number[]): Point | null {
+  if (groundFromPixel.length !== 3 || groundFromPixel.some(row => row.length !== 3 || !row.every(Number.isFinite))
     || point.length < 2 || !point.slice(0, 2).every(Number.isFinite)) return null;
-  const [gx, gy, w] = h.map(row => row[0] * point[0] + row[1] * point[1] + row[2]);
+  const [gx, gy, w] = groundFromPixel.map(row => row[0] * point[0] + row[1] * point[1] + row[2]);
   if (w <= 1e-9) return null;
   const projected: Point = [gx / w, gy / w];
   return projected.every(Number.isFinite) ? projected : null;
 }
 
-export function cameraView(
+export function buildCameraView(
   metadata: Metadata | null | undefined,
   size: [number, number] | null | undefined,
 ): ((x: number, y: number) => Point) | null {
-  const h = metadata?.ground_from_pixel;
-  if (!h || !size || size.some(n => !Number.isFinite(n) || n <= 0)) return null;
+  const groundFromPixel = metadata?.ground_from_pixel;
+  if (!groundFromPixel || !size || size.some(n => !Number.isFinite(n) || n <= 0)) return null;
   const [width, height] = size;
-  const origin = project(h, [width / 2, height]);
-  const right = project(h, [width * 0.75, height]);
+  const origin = projectToGround(groundFromPixel, [width / 2, height]);
+  const right = projectToGround(groundFromPixel, [width * 0.75, height]);
   const ahead = [0.5, 0.7, 0.9]
-    .map(share => project(h, [width / 2, height * share]))
+    .map(share => projectToGround(groundFromPixel, [width / 2, height * share]))
     .find(point => point != null);
   if (!origin || !right || !ahead) return null;
   let fx = ahead[0] - origin[0];
@@ -148,17 +148,17 @@ export function cameraView(
   };
 }
 
-export function groundZones(
+export function buildGroundZones(
   metadata: Metadata | null | undefined,
   configuration: Configuration | null | undefined,
 ): GroundZone[] {
-  const h = metadata?.ground_from_pixel;
-  if (!h || !configuration) return [];
+  const groundFromPixel = metadata?.ground_from_pixel;
+  if (!groundFromPixel || !configuration) return [];
   const zones: GroundZone[] = [];
   for (const [layer, items] of Object.entries(configuration.regions ?? {})) {
     for (const item of items ?? []) {
       if (!item.points || item.points.length < 3) continue;
-      const projected = item.points.map(point => project(h, point));
+      const projected = item.points.map(point => projectToGround(groundFromPixel, point));
       if (projected.some(point => point == null)) continue;
       const ground = projected as Point[];
       const first = ground[0];
@@ -181,16 +181,16 @@ export function groundZones(
   return zones;
 }
 
-export function padded(values: number[], share = 0.15, least = 2): Point {
+export function addPadding(values: number[], share = 0.15, minimumPadding = 2): Point {
   const finite = values.filter(Number.isFinite);
-  if (!finite.length) return [-least, least];
+  if (!finite.length) return [-minimumPadding, minimumPadding];
   const low = Math.min(...finite);
   const high = Math.max(...finite);
-  const pad = Math.max((high - low) * share, least);
-  return [low - pad, high + pad];
+  const padding = Math.max((high - low) * share, minimumPadding);
+  return [low - padding, high + padding];
 }
 
-export function within(points: number[][], centre: Point): boolean {
+export function areAllNear(points: number[][], centre: Point): boolean {
   return points.length > 0 && points.every(point =>
     Math.abs(point[0] - centre[0]) <= ZONE_REACH_METRES
     && Math.abs(point[1] - centre[1]) <= ZONE_REACH_METRES);

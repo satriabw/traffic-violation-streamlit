@@ -4,9 +4,9 @@ import { Loading } from '@/components/loading';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { allSites, get } from '@/lib/api';
-import { summarise } from '@/lib/overview';
-import { runSpan, ts } from '@/lib/format';
+import { listAllSites, get } from '@/lib/api';
+import { buildSummary } from '@/lib/overview';
+import { formatRunSpan, formatDateTime } from '@/lib/format';
 import type { Page, Run, Site, Source, ViolationSummary } from '@/lib/types';
 import { Empty, ErrorAlert } from '@/components/notice';
 import { StatusBadge } from '@/components/status-badge';
@@ -18,7 +18,7 @@ const SERIES = ['#2a78d6'];
 const chartConfig = { count: { label: 'Violations', color: SERIES[0] } };
 
 async function loadOverview() {
-  const sites = await allSites();
+  const sites = await listAllSites();
   const violations: ViolationSummary[] = [];
   const runs: Run[] = [];
   for (const site of sites) {
@@ -44,11 +44,11 @@ function RunRow({ run, site }: { run: Run; site?: Site }) {
   const runSource = site?.source?.id === sourceId ? site?.source : source.data;
   return (
     <TableRow>
-      <TableCell className="whitespace-nowrap">{ts(run.created_at)}</TableCell>
+      <TableCell className="whitespace-nowrap">{formatDateTime(run.created_at)}</TableCell>
       <TableCell>{site?.name ?? run.site_id}</TableCell>
       <TableCell><StatusBadge value={run.status} /></TableCell>
       <TableCell>
-        {runSpan(runSource, run)}
+        {formatRunSpan(runSource, run)}
         {source.isError && <ErrorAlert error={source.error} />}
       </TableCell>
       <TableCell>{run.types.map(type => type.replaceAll('_', ' ')).join(', ')}</TableCell>
@@ -63,7 +63,7 @@ export default function OverviewPage() {
     queryKey: ['overview'], queryFn: loadOverview, staleTime: 30000, retry: false,
   });
   const data = query.data;
-  const summary = data ? summarise(data.sites, data.violations, data.runs) : null;
+  const summary = data ? buildSummary(data.sites, data.violations, data.runs) : null;
   const tiles = summary?.tiles;
   const figures = tiles ? [
     { label: 'Sites', value: tiles.sites, help: `${tiles.streams} with a live feed` },
@@ -79,7 +79,7 @@ export default function OverviewPage() {
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">Monitoring</p>
           <h1 className="text-2xl font-semibold">Overview</h1>
-          {data && <p className="text-muted-foreground">All sites · updated {ts(data.at).split(', ')[1]}</p>}
+          {data && <p className="text-muted-foreground">All sites · updated {formatDateTime(data.at).split(', ')[1]}</p>}
         </div>
         <Button variant="outline" disabled={query.isFetching}
           onClick={() => client.invalidateQueries({ queryKey: ['overview'] })}>Refresh</Button>
@@ -148,8 +148,8 @@ export default function OverviewPage() {
                       <TableCell>{mine.length}</TableCell>
                       <TableCell>{mine.filter(item => item.explanation_status === 'detected').length}</TableCell>
                       <TableCell>{mine.filter(item => item.explanation_status === 'explained').length}</TableCell>
-                      <TableCell className="whitespace-nowrap">{ts(latest, false)}</TableCell>
-                      <TableCell className="whitespace-nowrap">{ts(site.created_at, false).split(', ')[0]}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDateTime(latest, false)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDateTime(site.created_at, false).split(', ')[0]}</TableCell>
                     </TableRow>
                   );
                 })}

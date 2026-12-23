@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { upload } from '@/lib/api';
-import { bytesHuman } from '@/lib/format';
+import { formatBytes } from '@/lib/format';
 import type { FileRow, FileType } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { Button } from '@/components/ui/button';
@@ -70,7 +70,7 @@ export function UploadForm({ types, accept, onUploaded, compact = false }: {
           </p>
         </div>
       )}
-      {file && <p className="text-sm text-muted-foreground">{file.name} · {bytesHuman(file.size)} · <code>{file.type || 'unknown'}</code></p>}
+      {file && <p className="text-sm text-muted-foreground">{file.name} · {formatBytes(file.size)} · <code>{file.type || 'unknown'}</code></p>}
       <Button type="submit" disabled={!file || !type || mutation.isPending}>
         {mutation.isPending ? 'Uploading…' : compact ? 'Upload and attach' : 'Upload'}
       </Button>

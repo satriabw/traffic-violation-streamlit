@@ -30,7 +30,7 @@ export const CHIPS: Record<string, [bg: string, fg: string]> = {
   unanswerable: SLATE,
   none: SLATE
 };
-export function reviewLabel(status?: string | null): string {
+export function getReviewLabel(status?: string | null): string {
   return ({
     detected: 'not reviewed',
     pending: 'reviewing',

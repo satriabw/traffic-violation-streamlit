@@ -4,7 +4,7 @@ import { Loading } from '@/components/loading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
-import { bytesHuman, safeUrl, ts } from '@/lib/format';
+import { formatBytes, getSafeUrl, formatDateTime } from '@/lib/format';
 import type { FileRow, FileType } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { StatusBadge } from '@/components/status-badge';
@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 const FILE_TYPES: FileType[] = ['calibration', 'configuration', 'video', 'evidence_frame'];
 
 export default function FilesPage() {
-  const [recent, setRecent] = useState<FileRow[]>([]);
+  const [recentFiles, setRecentFiles] = useState<FileRow[]>([]);
   const [fileId, setFileId] = useState('');
   const id = fileId.trim();
   const lookup = useQuery({
@@ -28,7 +28,7 @@ export default function FilesPage() {
     retry: false,
   });
   const file = lookup.data;
-  const downloadUrl = safeUrl(file?.download_url);
+  const downloadUrl = getSafeUrl(file?.download_url);
 
   return (
     <div className="space-y-6">
@@ -44,9 +44,9 @@ export default function FilesPage() {
         </TabsList>
         <TabsContent value="upload" className="space-y-6 pt-4">
           <UploadForm types={FILE_TYPES} onUploaded={(row) => {
-            setRecent((rows) => [row, ...rows].slice(0, 12));
+            setRecentFiles((rows) => [row, ...rows].slice(0, 12));
           }} />
-          {recent.length > 0 && (
+          {recentFiles.length > 0 && (
             <section className="space-y-3 border-t pt-6">
               <h2 className="text-lg font-semibold">Uploaded in this session</h2>
               <p className="text-sm text-muted-foreground">Only files uploaded since this page was opened are listed here.</p>
@@ -60,12 +60,12 @@ export default function FilesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {recent.map((row, index) => (
+                  {recentFiles.map((row, index) => (
                     <TableRow key={`${row.id}-${index}`}>
                       <TableCell><p className="font-semibold">{row.name}</p><code className="text-xs text-muted-foreground">{row.id}</code></TableCell>
                       <TableCell><StatusBadge value={row.type} /></TableCell>
                       <TableCell><StatusBadge value={row.status} /></TableCell>
-                      <TableCell>{bytesHuman(row.size_bytes)}</TableCell>
+                      <TableCell>{formatBytes(row.size_bytes)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -86,9 +86,9 @@ export default function FilesPage() {
                 <h2 className="font-semibold">{file.name}</h2>
                 <StatusBadge value={file.type} prefix="type" />
                 <StatusBadge value={file.status} prefix="status" />
-                <span className="text-sm text-muted-foreground">{bytesHuman(file.size_bytes)}</span>
+                <span className="text-sm text-muted-foreground">{formatBytes(file.size_bytes)}</span>
               </div>
-              <p className="text-sm text-muted-foreground">key <code>{file.url}</code> · created {ts(file.created_at)}</p>
+              <p className="text-sm text-muted-foreground">key <code>{file.url}</code> · created {formatDateTime(file.created_at)}</p>
               <p className="text-sm text-muted-foreground"><code>url</code> is where the file is stored, not a web link. Use the button below to download it.</p>
               {downloadUrl && (
                 <>

@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { del } from '@/lib/api';
+import { deleteResource } from '@/lib/api';
 import type { Site } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ export function DeleteSiteDialog({ site, onDeleted }: { site: Site; onDeleted?: 
   const inputId = useId();
   const queryClient = useQueryClient();
   const remove = useMutation({
-    mutationFn: () => del(`/sites/${encodeURIComponent(site.id)}`),
+    mutationFn: () => deleteResource(`/sites/${encodeURIComponent(site.id)}`),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ['site', site.id] });
       queryClient.removeQueries({ queryKey: ['sites', site.id], exact: true });

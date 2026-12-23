@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { credentials, loginDestination, matches, SESSION_COOKIE, validSession } from '@/lib/auth';
+import { getCredentials, getLoginDestination, isMatching, SESSION_COOKIE, isValidSession } from '@/lib/auth';
 
 export function proxy(request: NextRequest): Response | undefined {
-  const config = credentials();
+  const config = getCredentials();
   if (!config) return new NextResponse('Console credentials are not configured', { status: 503 });
   const path = request.nextUrl.pathname;
-  const publicRoute = path === '/icon.svg' || path === '/login' || path === '/auth/login' || path === '/auth/logout';
+  const isPublicRoute = path === '/icon.svg' || path === '/login' || path === '/auth/login' || path === '/auth/logout';
   const authorization = request.headers.get('authorization');
   const expected = 'Basic ' + Buffer.from(`${config.user}:${config.password}`, 'utf8').toString('base64');
-  const basicClient = !request.headers.has('sec-fetch-mode');
-  const authenticated = (basicClient && authorization !== null && matches(authorization, expected)) || validSession(request.cookies.get(SESSION_COOKIE)?.value);
-  if (!publicRoute && !authenticated) {
+  const isBasicClient = !request.headers.has('sec-fetch-mode');
+  const isAuthenticated = (isBasicClient && authorization !== null && isMatching(authorization, expected)) || isValidSession(request.cookies.get(SESSION_COOKIE)?.value);
+  if (!isPublicRoute && !isAuthenticated) {
     if (['GET', 'HEAD'].includes(request.method) && !path.startsWith('/api/') && path !== '/feed' && path !== '/poster' && path !== '/health') {
       const target = new URL('/login', request.url);
-      target.searchParams.set('next', loginDestination(`${path}${request.nextUrl.search}`));
+      target.searchParams.set('next', getLoginDestination(`${path}${request.nextUrl.search}`));
       return NextResponse.redirect(target);
     }
     return new NextResponse('Authentication required', { status: 401 });

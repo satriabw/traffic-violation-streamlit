@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowRight, LoaderCircle, ScanLine } from 'lucide-react';
-import { loginDestination } from '@/lib/navigation';
+import { getLoginDestination } from '@/lib/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +25,7 @@ function Login() {
             const response = await fetch('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
             const data = await response.json().catch(() => ({ error: 'Could not sign in. Try again.' }));
             if (!response.ok) throw new Error(data.error || 'Could not sign in. Try again.');
-            window.location.assign(loginDestination(search.get('next')));
+            window.location.assign(getLoginDestination(search.get('next')));
           } catch (error) { setError(error instanceof Error ? error.message : 'Could not sign in. Try again.'); setPending(false); }
         }}>
           <div className="space-y-2"><Label htmlFor="username">Username</Label><Input id="username" name="username" autoComplete="username" autoFocus required disabled={pending} value={username} onChange={event => { setUsername(event.target.value); setError(''); }} /></div>

@@ -5,25 +5,28 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, get, getOrNull, post } from '@/lib/api';
-import { runSpan, ts } from '@/lib/format';
+import { formatRunSpan, formatDateTime } from '@/lib/format';
 import type { Page, Run, Session, Source, ViolationSummary } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { StatusBadge } from '@/components/status-badge';
-import { workspaceHref } from '@/lib/navigation';
+import { buildWorkspaceHref } from '@/lib/navigation';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 
-const isBusy = (run: Run) => run.status === 'queued' || run.status === 'running';
+const RUN_POLL_MS = 3000;
+const WAIT_FOR_FIRST_RUN_MS = 120_000;
+
+const isUnfinished = (run: Run) => run.status === 'queued' || run.status === 'running';
 
 export function DetectionTab({ siteId }: { siteId: string }) {
   const client = useQueryClient();
   const path = `/sites/${encodeURIComponent(siteId)}`;
   const [types, setTypes] = useState<string[]>([]);
   const [session, setSession] = useState<Session | null>(null);
-  const [before, setBefore] = useState<number | null>(null);
-  const [watch, setWatch] = useState(true);
+  const [violationCountBefore, setViolationCountBefore] = useState<number | null>(null);
+  const [isWatching, setIsWatching] = useState(true);
   const discoveryUntil = useRef(0);
   const available = useQuery({
     queryKey: ['violation-types', siteId],
@@ -37,18 +40,18 @@ export function DetectionTab({ siteId }: { siteId: string }) {
     queryKey: ['runs', siteId, { limit: 20 }],
     queryFn: async () => {
       const page = await get<Page<Run>>(`${path}/runs?limit=20`);
-      if (page.items.some(isBusy)) discoveryUntil.current = 0;
+      if (page.items.some(isUnfinished)) discoveryUntil.current = 0;
       return page;
     },
-    refetchInterval: (query) => watch && (
-      query.state.data?.items.some(isBusy) || Date.now() < discoveryUntil.current
-    ) ? 3000 : false,
+    refetchInterval: (query) => isWatching && (
+      query.state.data?.items.some(isUnfinished) || Date.now() < discoveryUntil.current
+    ) ? RUN_POLL_MS : false,
   });
-  const busy = runs.data?.items.some(isBusy) ?? false;
+  const hasUnfinishedRun = runs.data?.items.some(isUnfinished) ?? false;
   const violations = useQuery({
     queryKey: ['violations', siteId, { limit: 1 }],
     queryFn: () => get<Page<ViolationSummary>>(`${path}/violations?limit=1`),
-    refetchInterval: () => watch && (busy || Date.now() < discoveryUntil.current) ? 3000 : false,
+    refetchInterval: () => isWatching && (hasUnfinishedRun || Date.now() < discoveryUntil.current) ? RUN_POLL_MS : false,
   });
   const sourceIds = [...new Set(runs.data?.items.flatMap((run) => run.source_id ? [run.source_id] : []) ?? [])];
   const historicalSources = useQueries({
@@ -61,9 +64,9 @@ export function DetectionTab({ siteId }: { siteId: string }) {
     mutationFn: () => post<Session>(`${path}/detect`, types.length ? { types } : {}),
     onSuccess: async (value) => {
       setSession(value);
-      setBefore(violations.data?.total ?? null);
-      discoveryUntil.current = Date.now() + 120000;
-      setWatch(true);
+      setViolationCountBefore(violations.data?.total ?? null);
+      discoveryUntil.current = Date.now() + WAIT_FOR_FIRST_RUN_MS;
+      setIsWatching(true);
       await client.invalidateQueries({ queryKey: ['runs', siteId] });
       await client.invalidateQueries({ queryKey: ['sources', siteId] });
       await client.invalidateQueries({ queryKey: ['violations', siteId] });
@@ -169,11 +172,11 @@ export function DetectionTab({ siteId }: { siteId: string }) {
                 <TableHeader><TableRow>{['Created', 'Status', 'Footage', 'Types', 'Finished', 'Error'].map((label) => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
                 <TableBody>{runs.data.items.map((run) => (
                   <TableRow key={run.id}>
-                    <TableCell>{ts(run.created_at)}</TableCell>
+                    <TableCell>{formatDateTime(run.created_at)}</TableCell>
                     <TableCell><StatusBadge value={run.status} /></TableCell>
-                    <TableCell>{runSpan(historicalSources[sourceIds.indexOf(run.source_id ?? '')]?.data, run)}</TableCell>
+                    <TableCell>{formatRunSpan(historicalSources[sourceIds.indexOf(run.source_id ?? '')]?.data, run)}</TableCell>
                     <TableCell>{run.types.map((type) => type.replaceAll('_', ' ')).join(', ')}</TableCell>
-                    <TableCell>{ts(run.finished_at)}</TableCell>
+                    <TableCell>{formatDateTime(run.finished_at)}</TableCell>
                     <TableCell>{run.error ?? ''}</TableCell>
                   </TableRow>
                 ))}</TableBody>
@@ -184,10 +187,10 @@ export function DetectionTab({ siteId }: { siteId: string }) {
         ) : <p>No runs yet. A session&apos;s runs appear once the ingestion worker cuts the first window.</p>)}
       </section>
       <div className="flex flex-wrap items-center gap-4 border-t pt-4">
-        <p>Violations recorded: {violations.data?.total ?? '—'}{before !== null && violations.data && ` (${violations.data.total - before >= 0 ? '+' : ''}${violations.data.total - before})`}</p>
+        <p>Violations recorded: {violations.data?.total ?? '—'}{violationCountBefore !== null && violations.data && ` (${violations.data.total - violationCountBefore >= 0 ? '+' : ''}${violations.data.total - violationCountBefore})`}</p>
         <Button variant="outline" onClick={refresh}>Refresh</Button>
-        <label className="flex items-center gap-2"><Checkbox aria-label="Update automatically" checked={watch} onCheckedChange={setWatch} />Update automatically</label>
-        {!!violations.data?.total && <Link className="underline" href={workspaceHref('/violations', siteId)}>Review violations</Link>}
+        <label className="flex items-center gap-2"><Checkbox aria-label="Update automatically" checked={isWatching} onCheckedChange={setIsWatching} />Update automatically</label>
+        {!!violations.data?.total && <Link className="underline" href={buildWorkspaceHref('/violations', siteId)}>Review violations</Link>}
       </div>
       {violations.isError && <ErrorAlert error={violations.error} />}
     </div>

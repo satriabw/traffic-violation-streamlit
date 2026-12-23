@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { answeredBy, chooseModel, displayOf, modelParam } from '@/lib/models';
+import { getAnsweringModel, chooseModel, getDisplayName, toModelParameter } from '@/lib/models';
 import { ReviewPanel } from './review-panel';
 import { ModelMenu } from './model-pill';
 
@@ -44,7 +44,7 @@ describe('model pill', () => {
     expect(html).toContain('✓ Sonnet · In use');
     expect(html).toContain('Haiku · Ready');
     expect(html).toContain('Applies to new reviews and chats.');
-    expect(displayOf('gone-model', LISTING)).toBe('gone-model');
+    expect(getDisplayName('gone-model', LISTING)).toBe('gone-model');
   });
 
   it('picks the model clicked and PUTs it as the chosen one', async () => {
@@ -65,8 +65,8 @@ describe('model pill', () => {
     vi.stubGlobal('fetch', fetch);
     await chooseModel(QWEN);
     expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ model_id: QWEN });
-    expect(modelParam(QWEN)).toBe(`model=${encodeURIComponent(QWEN)}`);
-    expect(modelParam(QWEN)).not.toContain('/');
+    expect(toModelParameter(QWEN)).toBe(`model=${encodeURIComponent(QWEN)}`);
+    expect(toModelParameter(QWEN)).not.toContain('/');
   });
 });
 
@@ -90,8 +90,8 @@ describe('review after switching model', () => {
 
   it('names the model from the stored review before the manifest', () => {
     const manifest = [{ type: 'manifest', data: { model_id: 'claude-haiku-5-5' } }];
-    expect(answeredBy(manifest, LISTING, 'claude-sonnet-5-5')).toBe('Claude · Sonnet');
-    expect(answeredBy(manifest, LISTING)).toBe('Claude · Haiku');
-    expect(answeredBy([{ type: 'manifest', data: { display: 'Old name', model_id: 'gone' } }], LISTING)).toBe('Old name');
+    expect(getAnsweringModel(manifest, LISTING, 'claude-sonnet-5-5')).toBe('Claude · Sonnet');
+    expect(getAnsweringModel(manifest, LISTING)).toBe('Claude · Haiku');
+    expect(getAnsweringModel([{ type: 'manifest', data: { display: 'Old name', model_id: 'gone' } }], LISTING)).toBe('Old name');
   });
 });

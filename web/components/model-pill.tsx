@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { chooseModel, displayOf, modelsKey, shortName, useModels } from '@/lib/models';
+import { chooseModel, getDisplayName, modelsKey, shortenDisplayName, useModels } from '@/lib/models';
 import type { ModelListing } from '@/lib/types';
 import { ErrorAlert } from '@/components/notice';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ export function ModelMenu({ listing, onPick }: { listing: ModelListing; onPick: 
         const inUse = model.id === listing.chosen;
         return <Button key={model.id} type="button" variant="ghost" size="sm" disabled={!model.usable} aria-pressed={inUse}
           className="h-auto w-full justify-start whitespace-normal py-1.5 text-left" onClick={() => onPick(model.id)}>
-          {inUse ? '✓ ' : ''}{shortName(model.display)} · {!model.usable ? model.reason : inUse ? 'In use' : 'Ready'}
+          {inUse ? '✓ ' : ''}{shortenDisplayName(model.display)} · {!model.usable ? model.reason : inUse ? 'In use' : 'Ready'}
         </Button>;
       })}
     </div>)}
@@ -40,7 +40,7 @@ export function ModelPill() {
   if (!models.data) return models.isError ? <span className="text-xs text-muted-foreground">Model unavailable</span> : null;
   return <div className="relative">
     <Button type="button" variant="outline" size="sm" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(value => !value)}>
-      Model: {displayOf(models.data.chosen, models.data)}<ChevronDown aria-hidden="true" className="size-3.5" />
+      Model: {getDisplayName(models.data.chosen, models.data)}<ChevronDown aria-hidden="true" className="size-3.5" />
     </Button>
     {open && <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-lg border bg-popover text-popover-foreground shadow-md">
       <ModelMenu listing={models.data} onPick={id => pick.mutate(id)} />

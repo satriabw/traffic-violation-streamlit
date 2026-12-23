@@ -1,5 +1,5 @@
 import type { Source, Run } from './types';
-export function safeUrl(url?: string | null): string | undefined {
+export function getSafeUrl(url?: string | null): string | undefined {
   if (!url || /[\\\u0000-\u0020\u007f-\u009f]/.test(url)) {
     return undefined;
   }
@@ -37,7 +37,7 @@ export function unescapeText<T>(value: T): T {
   return value;
 }
 
-export function ts(iso?: string | null, withSeconds = true): string {
+export function formatDateTime(iso?: string | null, withSeconds = true): string {
   if (!iso) {
     return '—';
   }
@@ -60,11 +60,11 @@ export function ts(iso?: string | null, withSeconds = true): string {
   }).format(date);
 }
 
-export function bytesHuman(n?: number | null): string {
-  if (!n) {
+export function formatBytes(remaining?: number | null): string {
+  if (!remaining) {
     return '—';
   }
-  let size = n;
+  let size = remaining;
   for (const unit of ['B', 'KB', 'MB', 'GB']) {
     if (size < 1024 || unit === 'GB') {
       return `${size.toFixed(unit === 'B' ? 0 : 1)} ${unit}`;
@@ -74,22 +74,22 @@ export function bytesHuman(n?: number | null): string {
   return '—';
 }
 
-function clock(seconds: number): string {
-  const n = Math.round(seconds);
-  const h = Math.floor(n / 3600);
-  const m = Math.floor(n % 3600 / 60);
-  const s = String(n % 60).padStart(2, '0');
+function formatClock(seconds: number): string {
+  const remaining = Math.round(seconds);
+  const h = Math.floor(remaining / 3600);
+  const m = Math.floor(remaining % 3600 / 60);
+  const s = String(remaining % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
-export function frameTime(frame?: number | null, fps?: number | null): string {
+export function formatFrameTime(frame?: number | null, fps?: number | null): string {
   if (frame == null) {
     return '—';
   }
-  return `frame ${frame}${fps && fps > 0 ? ` · ${clock(frame / fps)}` : ''}`;
+  return `frame ${frame}${fps && fps > 0 ? ` · ${formatClock(frame / fps)}` : ''}`;
 }
 
-function timing(source?: Source | null) {
+function describeTiming(source?: Source | null) {
   const fps = source?.kind === 'video' ? source.metadata?.fps : null;
   return fps && fps > 0 ? {
     fps,
@@ -97,23 +97,23 @@ function timing(source?: Source | null) {
   } : null;
 }
 
-export function eventTime(source: Source | null | undefined, frame: number | null | undefined, detectedAt?: string | null): string {
-  const t = timing(source);
+export function formatEventTime(source: Source | null | undefined, frame: number | null | undefined, detectedAt?: string | null): string {
+  const t = describeTiming(source);
   if (t && frame != null) {
     const offset = frame / t.fps;
-    return Number.isFinite(t.start) ? ts(new Date(t.start + offset * 1000).toISOString()) : `${clock(offset)} into the video`;
+    return Number.isFinite(t.start) ? formatDateTime(new Date(t.start + offset * 1000).toISOString()) : `${formatClock(offset)} into the video`;
   }
-  return detectedAt ? `≈ ${ts(detectedAt)}` : '—';
+  return detectedAt ? `≈ ${formatDateTime(detectedAt)}` : '—';
 }
 
-export function runSpan(source: Source | null | undefined, run: Pick<Run, 'frame_start' | 'frame_end'>): string {
+export function formatRunSpan(source: Source | null | undefined, run: Pick<Run, 'frame_start' | 'frame_end'>): string {
   if (run.frame_start == null) {
     return 'whole video';
   }
-  const t = timing(source);
+  const t = describeTiming(source);
   if (!t || run.frame_end == null) {
     return `frames ${run.frame_start}–${run.frame_end ?? '—'}`;
   }
   const a = run.frame_start / t.fps, b = run.frame_end / t.fps;
-  return Number.isFinite(t.start) ? `${ts(new Date(t.start + a * 1000).toISOString())}–${ts(new Date(t.start + b * 1000).toISOString()).split(', ')[1]}` : `${clock(a)}–${clock(b)} of the video`;
+  return Number.isFinite(t.start) ? `${formatDateTime(new Date(t.start + a * 1000).toISOString())}–${formatDateTime(new Date(t.start + b * 1000).toISOString()).split(', ')[1]}` : `${formatClock(a)}–${formatClock(b)} of the video`;
 }

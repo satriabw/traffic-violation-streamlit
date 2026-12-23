@@ -29,82 +29,82 @@ export function emptyProgress(): Progress {
   return { events: [], step: '', timeline: [], facts: {}, questions: {}, exchanges: [], thinking: '', text: '', budget: null, turns: [], writing: {}, review: null, error: null, done: null, model: null, replay: false, broken: null, elapsed: 0 };
 }
 
-export function fold(previous: Progress, event: StreamEvent): Progress {
+export function addEvent(previous: Progress, event: StreamEvent): Progress {
   if (event.type === 'replay') return { ...previous, replay: true };
-  const p = { ...previous, events: [...previous.events, event], timeline: [...previous.timeline], elapsed: event.elapsed_seconds ?? previous.elapsed };
+  const progress = { ...previous, events: [...previous.events, event], timeline: [...previous.timeline], elapsed: event.elapsed_seconds ?? previous.elapsed };
   const data = event.data ?? {};
-  const line = (text: string) => { if (text) p.timeline.push(text); };
+  const addLine = (text: string) => { if (text) progress.timeline.push(text); };
   switch (event.type) {
-    case 'manifest': p.model = data.model ?? null; break;
-    case 'status': line(data.detail ?? ''); break;
+    case 'manifest': progress.model = data.model ?? null; break;
+    case 'status': addLine(data.detail ?? ''); break;
     case 'facts': {
       const facts: Fact[] = data.facts ?? [];
-      p.facts = Object.fromEntries(facts.map(f => [f.id, f]));
+      progress.facts = Object.fromEntries(facts.map(f => [f.id, f]));
       const groups = new Map<string, number>();
       facts.forEach(f => groups.set(f.group, (groups.get(f.group) ?? 0) + 1));
-      line(`The tracking gives ${[...groups].map(([group, n]) => `${n} ${group}`).join(', ')} facts`);
+      addLine(`The tracking gives ${[...groups].map(([group, n]) => `${n} ${group}`).join(', ')} facts`);
       break;
     }
-    case 'step': p.step = data.text ?? ''; line(`${p.step}…`); break;
+    case 'step': progress.step = data.text ?? ''; addLine(`${progress.step}…`); break;
     case 'thinking': {
       const text = data.text ?? '';
-      p.thinking += text;
-      if (p.timeline.at(-1)?.startsWith('Thinking...')) p.timeline[p.timeline.length - 1] += text;
-      else line(`Thinking... ${text}`);
+      progress.thinking += text;
+      if (progress.timeline.at(-1)?.startsWith('Thinking...')) progress.timeline[progress.timeline.length - 1] += text;
+      else addLine(`Thinking... ${text}`);
       break;
     }
-    case 'text': p.text += data.text ?? ''; break;
+    case 'text': progress.text += data.text ?? ''; break;
     case 'questions': {
       const questions: Question[] = data.questions ?? [];
-      if (!Object.keys(p.questions).length) line(`Unsure about ${questions.length} things: ${questions.map(q => q.question).join('; ')}`);
+      if (!Object.keys(progress.questions).length) addLine(`Unsure about ${questions.length} things: ${questions.map(q => q.question).join('; ')}`);
       else {
         const settled = questions.filter(q => q.status !== 'open');
-        line(`${questions.filter(q => q.status === 'open').length} still open${settled.length ? `; settled: ${settled.at(-1)!.question}` : ''}`);
+        addLine(`${questions.filter(q => q.status === 'open').length} still open${settled.length ? `; settled: ${settled.at(-1)!.question}` : ''}`);
       }
-      p.questions = Object.fromEntries(questions.map(q => [q.id, q]));
+      progress.questions = Object.fromEntries(questions.map(q => [q.id, q]));
       break;
     }
     case 'question':
-      p.exchanges = [...p.exchanges, { ...data, answer: null }];
-      line(`Asking the legal source (turn ${data.turn}): ${data.question ?? ''}`);
+      progress.exchanges = [...progress.exchanges, { ...data, answer: null }];
+      addLine(`Asking the legal source (turn ${data.turn}): ${data.question ?? ''}`);
       break;
     case 'answer': {
-      const index = p.exchanges.findLastIndex(e => e.tool === data.tool && e.turn === data.turn);
-      p.exchanges = p.exchanges.map((e, i) => i === index ? { ...e, answer: data } : e);
-      line(data.error ? `Turn ${data.turn} failed: ${data.error}` : `The legal source answered in ${Number(data.seconds ?? 0).toFixed(0)} s`);
+      const index = progress.exchanges.findLastIndex(e => e.tool === data.tool && e.turn === data.turn);
+      progress.exchanges = progress.exchanges.map((e, i) => i === index ? { ...e, answer: data } : e);
+      addLine(data.error ? `Turn ${data.turn} failed: ${data.error}` : `The legal source answered in ${Number(data.seconds ?? 0).toFixed(0)} s`);
       break;
     }
-    case 'budget': p.budget = data; break;
-    case 'refused': line(`Not sent to ${data.tool}: ${data.reason ?? ''} — “${data.question ?? ''}”`); break;
-    case 'turn': p.turns = [...p.turns, data]; break;
+    case 'budget': progress.budget = data; break;
+    case 'refused': addLine(`Not sent to ${data.tool}: ${data.reason ?? ''} — “${data.question ?? ''}”`); break;
+    case 'turn': progress.turns = [...progress.turns, data]; break;
     case 'writing':
       if (data.field !== 'source_as_cited') {
         const key = `${data.field ?? ''}:${data.index ?? 0}`;
-        p.writing = { ...p.writing, [key]: (p.writing[key] ?? '') + (data.text ?? '') };
+        progress.writing = { ...progress.writing, [key]: (progress.writing[key] ?? '') + (data.text ?? '') };
       }
       break;
-    case 'review': p.review = data.review ?? null; break;
-    case 'done': p.done = data; p.model = data.model || p.model; break;
-    case 'error': p.error = data.message ?? 'The review failed.'; break;
+    case 'review': progress.review = data.review ?? null; break;
+    case 'done': progress.done = data; progress.model = data.model || progress.model; break;
+    case 'error': progress.error = data.message ?? 'The review failed.'; break;
   }
-  return p;
+  return progress;
 }
 
-export function collect(events: Iterable<StreamEvent>): Progress {
-  let p = emptyProgress();
-  for (const event of events) p = fold(p, event);
-  return p;
+export function buildProgress(events: Iterable<StreamEvent>): Progress {
+  let progress = emptyProgress();
+  for (const event of events) progress = addEvent(progress, event);
+  return progress;
 }
 
-export function totals(p: Progress): string {
-  const done = p.done ?? {};
-  const model = done.model || p.model || '';
-  const fallbacks = [...new Set(p.turns.map(t => t.model).filter((m): m is string => !!m && m !== model))].sort();
+export function formatTotals(progress: Progress): string {
+  const done = progress.done ?? {};
+  const model = done.model || progress.model || '';
+  const fallbacks = [...new Set(progress.turns.map(t => t.model).filter((m): m is string => !!m && m !== model))].sort();
   return [
     model + (fallbacks.length ? ` (fell back to ${fallbacks.join(', ')})` : ''),
     `${done.model_calls ?? 0} model calls`, `${done.rag_turns ?? 0} legal turns`,
     done.cost_usd != null ? `$${done.cost_usd}` : '',
     done.tokens ? `${((done.tokens.input ?? 0) + (done.tokens.output ?? 0)).toLocaleString('en-US')} tokens` : '',
-    `${p.elapsed.toFixed(0)}s`,
+    `${progress.elapsed.toFixed(0)}s`,
   ].filter(Boolean).join(' · ');
 }

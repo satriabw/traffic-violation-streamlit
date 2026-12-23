@@ -10,20 +10,20 @@ export function useModels() {
 
 export const chooseModel = (id: string) => request<ModelListing>('PUT', '/models/chosen', { model_id: id });
 
-export const modelParam = (id: string) => `model=${encodeURIComponent(id)}`;
+export const toModelParameter = (id: string) => `model=${encodeURIComponent(id)}`;
 
 // The display name of a model id; a model no longer in the list shows as its bare id.
-export function displayOf(id: string | null | undefined, listing?: ModelListing | null): string {
+export function getDisplayName(id: string | null | undefined, listing?: ModelListing | null): string {
   if (!id) return '';
   return listing?.models.find(model => model.id === id)?.display ?? id;
 }
 
-export const shortName = (display: string) => display.split(' · ').at(-1) ?? display;
+export const shortenDisplayName = (display: string) => display.split(' · ').at(-1) ?? display;
 
 // The model an answer came from: the stored review's id first, else the manifest's.
-export function answeredBy(events: StreamEvent[], listing?: ModelListing | null, modelId?: string | null): string {
+export function getAnsweringModel(events: StreamEvent[], listing?: ModelListing | null, modelId?: string | null): string {
   const data = events.find(event => event.type === 'manifest')?.data;
   const id = modelId || data?.model_id || data?.model;
-  if (id && listing?.models.some(model => model.id === id)) return displayOf(id, listing);
-  return (modelId ? '' : data?.display) || displayOf(id, listing);
+  if (id && listing?.models.some(model => model.id === id)) return getDisplayName(id, listing);
+  return (modelId ? '' : data?.display) || getDisplayName(id, listing);
 }

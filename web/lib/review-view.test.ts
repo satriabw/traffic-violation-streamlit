@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProgress } from './progress';
-import { canCompare, canReview, lastFeedback, runPath, scopedProgress, shownReview, streamPath, verdictOf, waitingInLine } from './review-view';
+import { canCompare, canReview, getLastFeedback, buildRunPath, getProgressForRun, getShownReview, buildStreamPath, getDetectionCheck, isWaitingInLine } from './review-view';
 import type { Feedback, ModelListing, ModelReview, ReviewDoc } from './types';
 
 const listing = (usable: boolean): ModelListing => ({ chosen: 'm', chosen_at: null, models: [{ id: 'm', display: 'A · M', provider: 'a', usable, reason: null }] });
@@ -17,18 +17,18 @@ describe('review button', () => {
 
 describe('run paths', () => {
   it('opens and streams one run by its id', () => {
-    expect(runPath('/sites/s/violations/v/review', 'r 1')).toBe('/sites/s/violations/v/reviews/r%201');
-    expect(streamPath('/sites/s/violations/v/review', 'r1')).toBe('/sites/s/violations/v/reviews/r1/events?after=-1');
+    expect(buildRunPath('/sites/s/violations/v/review', 'r 1')).toBe('/sites/s/violations/v/reviews/r%201');
+    expect(buildStreamPath('/sites/s/violations/v/review', 'r1')).toBe('/sites/s/violations/v/reviews/r1/events?after=-1');
   });
 });
 
 describe('verdict of a run', () => {
   it('names the flag check of a completed run, else failed or running', () => {
     const review = { flag_check: { status: 'riding', seen: '' } } as ReviewDoc;
-    expect(verdictOf(run({ review }))).toBe('riding');
-    expect(verdictOf(run({ status: 'failed' }))).toBe('failed');
-    expect(verdictOf(run({ status: 'running' }))).toBe('running');
-    expect(verdictOf(run({ review: null }))).toBe('unclear');
+    expect(getDetectionCheck(run({ review }))).toBe('riding');
+    expect(getDetectionCheck(run({ status: 'failed' }))).toBe('failed');
+    expect(getDetectionCheck(run({ status: 'running' }))).toBe('running');
+    expect(getDetectionCheck(run({ review: null }))).toBe('unclear');
   });
 });
 
@@ -39,13 +39,13 @@ describe('last feedback of a run', () => {
     row({ id: '3', run_id: 'b', created_at: '2026-11-30T12:00:00Z' }),
   ];
   it('gives each run of the same model its own, newest first', () => {
-    expect(lastFeedback(saved, 'a')?.id).toBe('2');
-    expect(lastFeedback([...saved].reverse(), 'a')?.id).toBe('2');
-    expect(lastFeedback(saved, 'b')?.id).toBe('3');
-    expect(lastFeedback(saved, 'c')).toBeNull();
+    expect(getLastFeedback(saved, 'a')?.id).toBe('2');
+    expect(getLastFeedback([...saved].reverse(), 'a')?.id).toBe('2');
+    expect(getLastFeedback(saved, 'b')?.id).toBe('3');
+    expect(getLastFeedback(saved, 'c')).toBeNull();
   });
   it('is none without a run id', () => {
-    expect(lastFeedback(saved, null)).toBeNull();
+    expect(getLastFeedback(saved, null)).toBeNull();
   });
 });
 
@@ -53,9 +53,9 @@ describe('progress belongs to the run it was followed for', () => {
   it('does not show one run\'s answer as another\'s', () => {
     const doc = { summary: 'first' } as ReviewDoc;
     const tagged = { run: 'r1', progress: { ...emptyProgress(), review: doc } };
-    expect(shownReview(null, scopedProgress(tagged, 'r1'))).toBe(doc);
-    expect(shownReview(null, scopedProgress(tagged, 'r2'))).toBeNull();
-    expect(shownReview({ summary: 'stored' } as ReviewDoc, scopedProgress(tagged, 'r1'))?.summary).toBe('stored');
+    expect(getShownReview(null, getProgressForRun(tagged, 'r1'))).toBe(doc);
+    expect(getShownReview(null, getProgressForRun(tagged, 'r2'))).toBeNull();
+    expect(getShownReview({ summary: 'stored' } as ReviewDoc, getProgressForRun(tagged, 'r1'))?.summary).toBe('stored');
   });
 });
 
@@ -72,9 +72,9 @@ describe('compare', () => {
 
 describe('waitingInLine', () => {
   it('is true only for a running review that has no events yet', () => {
-    expect(waitingInLine('running', 0)).toBe(true);
-    expect(waitingInLine('running', 1)).toBe(false);
-    expect(waitingInLine('completed', 0)).toBe(false);
-    expect(waitingInLine('failed', 0)).toBe(false);
+    expect(isWaitingInLine('running', 0)).toBe(true);
+    expect(isWaitingInLine('running', 1)).toBe(false);
+    expect(isWaitingInLine('completed', 0)).toBe(false);
+    expect(isWaitingInLine('failed', 0)).toBe(false);
   });
 });

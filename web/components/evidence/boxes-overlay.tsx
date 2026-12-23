@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { bboxAt, getTrackLabel, MUTED, placeLabels, speedAt, type Track } from '@/lib/evidence';
-import { safeUrl } from '@/lib/format';
+import { getBoxAt, getTrackLabel, MUTED, placeLabels, getSpeedAt, type Track } from '@/lib/evidence';
+import { getSafeUrl } from '@/lib/format';
 
 export function BoxesOverlay({ src, tracks, frame, sourceSize, colours, violatorId, involvedIds = [] }: {
   src: string;
@@ -17,13 +17,13 @@ export function BoxesOverlay({ src, tracks, frame, sourceSize, colours, violator
   const [natural, setNatural] = useState<[number, number] | null>(null);
   const [failed, setFailed] = useState(false);
   const size = sourceSize ?? natural;
-  const url = safeUrl(src);
+  const url = getSafeUrl(src);
   if (!url) return <p role="alert">The evidence image URL is unavailable.</p>;
   const font = Math.max(13, (size?.[0] ?? 800) / 62);
   const boxes = tracks.flatMap(track => {
-    const box = bboxAt(track, frame);
+    const box = getBoxAt(track, frame);
     if (!box || box.length < 4 || !box.every(Number.isFinite)) return [];
-    const speed = speedAt(track, frame);
+    const speed = getSpeedAt(track, frame);
     const role = track.trackId === violatorId ? ' · judged' : involvedIds.includes(track.trackId) ? ' · involved' : '';
     const text = getTrackLabel(track) + role
       + (speed != null && Number.isFinite(speed) ? ` ${speed.toFixed(speed < 100 ? 1 : 0)} m/s` : '');
